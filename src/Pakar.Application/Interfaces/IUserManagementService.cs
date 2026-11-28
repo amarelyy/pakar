@@ -14,4 +14,8 @@ public interface IUserManagementService
     Task<OperationResult<UserDto>> UpdateAsync(Guid actingAdminId, Guid userId, UpdateUserRequest request, CancellationToken ct = default);
 
     Task<OperationResult<UserDto>> SetActiveAsync(Guid actingAdminId, Guid userId, bool isActive, CancellationToken ct = default);
+
+    /// <summary>An admin sets a new password for an account; <paramref name="hash"/> turns it into the stored value.</summary>
+    Task<OperationResult<UserDto>> ResetPasswordAsync(Guid userId, string? newPassword, Func<string, string> hash,
+        CancellationToken ct = default);
 }

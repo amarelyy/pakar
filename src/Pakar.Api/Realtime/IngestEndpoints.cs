@@ -103,6 +103,7 @@ public static class IngestEndpoints
             }
 
             camera.LastActiveTime = now.UtcDateTime;
+            camera.IsActive = true;
 
             if (detections.Count > 0)
             {
@@ -143,18 +144,47 @@ public static class IngestEndpoints
     }
 }
 
-/// <summary>FR12: tandai kamera inactive kalau tidak ada data selama 2 menit.</summary>
-public sealed class CameraWatchdog : BackgroundService
+/// <summary>
+/// FR 12: marks a video source inactive after 2 minutes without data, in the live state and in the database.
+/// The database check also covers sources that stopped while the API was not running.
+/// </summary>
+public sealed class CameraWatchdog(
+    ParkingStateStore store,
+    IHubContext<ParkingHub> hub,
+    IServiceScopeFactory scopeFactory,
+    ILogger<CameraWatchdog> log) : BackgroundService
 {
-    private readonly ParkingStateStore _store;
-    private readonly IHubContext<ParkingHub> _hub;
-    public CameraWatchdog(ParkingStateStore store, IHubContext<ParkingHub> hub) { _store = store; _hub = hub; }
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
-        while (await timer.WaitForNextTickAsync(ct))
-            foreach (var cam in _store.MarkStaleCameras(TimeSpan.FromMinutes(2)))
-                await _hub.Clients.Group(ParkingHub.AllGroup).SendAsync("CameraStatusChanged", cam, ct);
+        using var timer = new PeriodicTimer(Interval);
+        do
+        {
+            try
+            {
+                foreach (var cam in store.MarkStaleCameras(CameraActivity.Timeout))
+                    await hub.Clients.Group(ParkingHub.AllGroup).SendAsync("CameraStatusChanged", cam, ct);
+                await SaveInactiveAsync(ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // A short database outage must not stop the watchdog, or the whole host with it.
+                log.LogWarning(ex, "Could not update the inactive video sources; retrying in {Seconds} s.", Interval.TotalSeconds);
+            }
+        }
+        while (await timer.WaitForNextTickAsync(ct));
+    }
+
+    private async Task SaveInactiveAsync(CancellationToken ct)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var cutoff = CameraActivity.Cutoff(DateTime.UtcNow);
+        var changed = await db.Cameras
+            .Where(c => c.IsActive && (c.LastActiveTime == null || c.LastActiveTime < cutoff))
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.IsActive, false), ct);
+        if (changed > 0)
+            log.LogInformation("Marked {Count} video source(s) inactive.", changed);
     }
 }

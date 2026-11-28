@@ -64,6 +64,7 @@ until map consumers migrate. See [runtime setup](ai/runtime-validation.md).
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | Public | Create an account from `name`, `email`, `password` (min 8 chars). Email is matched case-insensitively and must be unique (400 if taken). Always creates role `User`. |
 | POST | `/api/auth/login` | Public | Log in with `email` and `password`. Returns `token` (JWT), `expiresAt` and `user` (id, name, email, role). 401 for wrong credentials, 403 if the account is deactivated. |
+| POST | `/api/auth/change-password` | User | Change your own password with `currentPassword` and `newPassword` (at least 8 characters, 12 for admins). 204 on success, 400 for a wrong current or a refused new password. Earlier tokens stay valid until they expire. |
 
 ## 2. Parking zones for guests (FR 1, 2, 3, 4)
 
@@ -124,6 +125,11 @@ The seed and the cameras already in the Neon database were converted to video so
 | PUT | `/api/users/{id}` | Admin | Edit name and role. An admin cannot remove their own admin role or the last admin's role (409). |
 | POST | `/api/users/{id}/deactivate` | Admin | Deactivate an account. It cannot log in and its tokens are rejected immediately. An admin cannot deactivate themselves or the last admin. |
 | POST | `/api/users/{id}/reactivate` | Admin | Reactivate an account. |
+| POST | `/api/users/{id}/password` | Admin | Set a new password (`newPassword`, at least 8 characters, 12 for admin accounts). 204 on success. |
+
+Repeated attempts are rejected with 429 and a short message: login 20 per minute and registration 10 per minute for each
+client address, password change 5 per minute for each account (`RateLimits:LoginPerMinute`, `RegisterPerMinute`,
+`PasswordPerMinute`).
 
 ## 6. Ingest from cameras and AI (FR 10, 11, 12)
 

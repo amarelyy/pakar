@@ -6,6 +6,9 @@ public sealed record UserDto(Guid Id, string Name, string Email, string Role, bo
 /// <summary>FR 15: admin edit. Role is "Admin" or "User".</summary>
 public sealed record UpdateUserRequest(string Name, string Role);
 
+/// <summary>An admin sets a new password for an account.</summary>
+public sealed record ResetPasswordRequest(string? NewPassword);
+
 /// <summary>Signed-in user returned by login, used by the Web app for the "logged in as" display.</summary>
 public sealed record AuthUserDto(Guid Id, string Name, string Email, string Role);
 

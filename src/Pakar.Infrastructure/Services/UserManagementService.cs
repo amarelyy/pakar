@@ -81,6 +81,22 @@ public sealed class UserManagementService(AppDbContext db) : IUserManagementServ
             apply: user => user.IsActive = isActive,
             ct);
 
+    public async Task<OperationResult<UserDto>> ResetPasswordAsync(Guid userId, string? newPassword,
+        Func<string, string> hash, CancellationToken ct = default)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null)
+            return OperationResult<UserDto>.NotFound("User not found.");
+
+        var refusal = PasswordRules.Validate(newPassword, user.Role == UserRoles.Admin);
+        if (refusal is not null)
+            return OperationResult<UserDto>.Invalid(new Dictionary<string, string[]> { ["NewPassword"] = [refusal] });
+
+        user.PasswordHash = hash(newPassword!);
+        await db.SaveChangesAsync(ct);
+        return OperationResult<UserDto>.Ok(ToDto(user));
+    }
+
     /// <summary>
     /// Applies a change to one user. Changes that remove access (deactivate, demote) are checked
     /// against <see cref="AdminSafeguard"/> inside a serializable transaction, so two admins acting

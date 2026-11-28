@@ -44,7 +44,8 @@ public static class DbSeeder
         if (applyMigrations)
             await context.Database.MigrateAsync();
 
-        if (!await context.Zones.AnyAsync())
+        // Removed zones count too: seeding again would reuse their ExternalId, which stays unique.
+        if (!await context.Zones.IgnoreQueryFilters().AnyAsync())
         {
             var zones = new List<ParkingZone>();
             var spots = new List<ParkingSpot>();
@@ -89,9 +90,8 @@ public static class DbSeeder
                 });
             }
 
+            // One save is one transaction: either everything is stored or nothing, and the next start tries again.
             await context.Zones.AddRangeAsync(zones);
-            await context.SaveChangesAsync();
-
             await context.Spots.AddRangeAsync(spots);
             await context.Cameras.AddRangeAsync(cameras);
             await context.SaveChangesAsync();

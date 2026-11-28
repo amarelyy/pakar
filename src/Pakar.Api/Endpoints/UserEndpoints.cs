@@ -32,5 +32,10 @@ public static class UserEndpoints
         users.MapPost("/{id:guid}/reactivate", async (Guid id, ClaimsPrincipal admin,
                 IUserManagementService service, CancellationToken ct) =>
             (await service.SetActiveAsync(admin.GetUserId(), id, isActive: true, ct)).ToHttpResult());
+
+        users.MapPost("/{id:guid}/password", async (Guid id, ResetPasswordRequest request,
+                IUserManagementService service, CancellationToken ct) =>
+            (await service.ResetPasswordAsync(id, request.NewPassword,
+                password => BCrypt.Net.BCrypt.HashPassword(password), ct)).ToHttpResult(_ => Results.NoContent()));
     }
 }

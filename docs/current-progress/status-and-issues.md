@@ -7,7 +7,7 @@ Open work is in [TODO.md](TODO.md); older checks are in [the archive](../archive
 | Area | State |
 | --- | --- |
 | Target | Web, API and AI on one Azure virtual machine with Docker Compose, database on Neon. Not deployed yet |
-| Build and tests | Build succeeds; 111 API, 32 AI and 11 web tests and the JavaScript test pass |
+| Build and tests | Build succeeds; 120 API, 32 AI and 11 web tests and the JavaScript test pass |
 | CI and images | `ci` and `images` workflows pass on GitHub; images are public |
 | Rehearsal | The deployment steps passed on test setups before the real machine (below) |
 | Web | Boxed zone map with polling; admin pages for zones, cameras, users, reports, polygons and the feeder |
@@ -19,8 +19,8 @@ Functional requirements:
 
 | State | Requirements |
 | --- | --- |
-| Working | FR 3, 7, 8, 9, 13, 14, 15, 16, 17 |
-| Partly | FR 1 (about 8 to 10 s instead of 5), FR 10 and 11 (technical test only), FR 12 (not saved) |
+| Working | FR 3, 7, 8, 9, 12, 13, 14, 15, 16, 17 |
+| Partly | FR 1 (about 8 to 10 s instead of 5), FR 10 and 11 (technical test only) |
 | API only, missing in the web | FR 2, 4, 5, 6 |
 | Not built (product goals) | Prediction, usage charts, full-capacity alerts, saved zones |
 

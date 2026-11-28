@@ -42,6 +42,9 @@ builder.Services.AddOptions<IngestOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
+// Repeated sign-in, registration and password attempts are rejected with 429.
+builder.Services.AddSignInRateLimits(builder.Configuration);
+
 // Authentication: bearer JWTs issued by AuthController.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
@@ -138,6 +141,8 @@ app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/api/ingest") || ctx.Req
 
 app.UseAuthentication();
 app.UseAuthorization();
+// After authentication, so a password change is limited per account.
+app.UseRateLimiter();
 
 app.MapControllers();
 

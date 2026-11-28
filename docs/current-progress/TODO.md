@@ -44,10 +44,12 @@ not. The web does not use SignalR; these tasks use normal API calls.
 - [ ] Zone table under the map: show a dash instead of a red 0 when there is no reading
 - [ ] Admin home page: remove the "built in issue #19" text
 - [ ] Remove or reuse `NavMenu.razor`, `UserReportForm.razor`, `ParkingMapState.cs`
-- [ ] Save the inactive state of a camera (FR 12)
+- [x] Save the inactive state of a camera (FR 12), 2026-11-28
 - [ ] Video worker: with a missing or wrong model, stay up and report the error instead of exiting
-- [ ] Seeder: save zones, spots and cameras in one step; do not fail when all zones were removed
-- [ ] Limit repeated login and registration attempts
+- [x] Seeder: save zones, spots and cameras in one step; do not fail when all zones were removed, 2026-11-28
+- [x] Limit repeated login and registration attempts, 2026-11-28
+- [x] API to change your own password and for an admin to reset one, 2026-11-28
+- [ ] Web pages to change and to reset a password
 - [ ] Decide whether the videos and the model stay downloadable from the web server
 
 ### Deployment and closing

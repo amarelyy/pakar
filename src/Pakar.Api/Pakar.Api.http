@@ -189,3 +189,17 @@ GET {{host}}/api/history/zones/{{zoneId}}?bucket=day
 ### History: raw detection records (Admin), filtered and paged
 GET {{host}}/api/history/detections?zoneId={{zoneId}}&status=occupied&page=1&pageSize=20
 Authorization: Bearer {{adminToken}}
+
+### Change your own password (any signed-in user)
+POST {{host}}/api/auth/change-password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "currentPassword": "<current>", "newPassword": "<new password>" }
+
+### Admin: set a new password for an account
+POST {{host}}/api/users/{{userId}}/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "newPassword": "<new password>" }

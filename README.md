@@ -71,6 +71,7 @@ variables with `__` as the separator (for example `Jwt__Key`), sourced from the 
 | `Jwt:Key` | JWT signing key, at least 32 bytes. |
 | `Ingest:ApiKey` | Shared key edge devices send in the `X-Api-Key` header, at least 32 characters. |
 | `Inference:BaseUrl`, `Inference:ApiKey` | Optional. Pakar.AiInference address and key; live scanning is disabled when empty. |
+| `RateLimits:LoginPerMinute`, `RegisterPerMinute`, `PasswordPerMinute` | Optional. Attempts allowed per minute (20, 10, 5). |
 | `Admin:Email`, `Admin:Password` | Optional. Creates the first Admin account on startup if it does not exist. |
 
 Production uses Neon (free plan) over TLS, with the pooled connection string from the Neon dashboard:

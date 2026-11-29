@@ -97,6 +97,9 @@ public sealed class ParkingMapState
     public bool IsWaitingForSource(ZoneDto zone) =>
         zone.ExternalId is int areaId && !sources.Values.Any(source => source.AreaId == areaId);
 
+    public string DisplayStatus(ZoneDto zone) =>
+        !zone.IsOverridden && IsWaitingForSource(zone) ? ObservedOccupancy.Unknown : zone.Status;
+
     public bool IsStale(ZoneDto zone, DateTimeOffset now)
     {
         if (zone.ExternalId is not int areaId)

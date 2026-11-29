@@ -18,8 +18,7 @@ Replace every `<...>`. Commands run on your computer (PowerShell, repository roo
 - `artifacts/vm-assets/models/best.onnx` and the videos in `artifacts/vm-assets/videos/`. The video file names must
   match the names set on the admin Cameras page. The API and worker read the same video directory. Admins can
   open `/admin/video-monitor` to switch between the recordings.
-- For a local rehearsal, [the four-zone demo setup](../vercel/README.md#local-four-zone-demo) accepts the Azure seed
-  names and configures the matching reference frames and polygons. Use the team's final recordings for deployment.
+- Only to load the four demo clips into a database: Python 3.11 or newer with `pip install opencv-python-headless`.
 
 ## Database and videos
 
@@ -43,9 +42,36 @@ $env:DATABASE_URL = $null; $env:DATABASE_URL_UNPOOLED = $null
 | Database | Per camera: the video file name, one reference image and the slot shapes |
 
 Both are needed: copy the files, and set the database once per database, either on the admin pages (**Cameras**, then
-**Slot polygon editor**) or, for the four demo clips, with `scripts/configure-four-zone-demo.py` as described in
-[the demo notes](../../docs/ai/four-zone-10-rois/README.md). The script only accepts an API on your own computer; that API
-decides which database is changed.
+**Slot polygon editor**) or, for the four demo clips, with the import below. It is needed once for each database, not for
+each deployment.
+
+### Load the four demo clips into a database
+
+Details of the clips: [demo notes](../../docs/ai/four-zone-10-rois/README.md). Always pass the manifest shown here; the
+script's default manifest belongs to older clips.
+
+The script only talks to an API on your own computer, so start a temporary one. The settings file decides which database
+is changed (`.env` for the test branch, `.env.production` for production). It also creates the administrator named in that
+file if the account does not exist.
+
+```powershell
+Copy-Item docs/ai/four-zone-10-rois/videos/*.mp4 artifacts/vm-assets/videos/
+
+$file = "infra/vm/.env.production"
+$tag = ((Get-Content $file) -match '^IMAGE_TAG=') -replace '^IMAGE_TAG=',''
+docker run -d --name pakar-import --env-file $file -e ASPNETCORE_ENVIRONMENT=Production -e Database__ApplyMigrationsOnStartup=false -p 127.0.0.1:8099:8080 "ghcr.io/<owner>/pakar-api:$tag"
+curl.exe --retry 30 --retry-delay 3 --retry-all-errors http://127.0.0.1:8099/health/ready     # Healthy
+
+$env:PAKAR_DEMO_ADMIN_EMAIL = ((Get-Content $file) -match '^Admin__Email=') -replace '^Admin__Email=',''
+$env:PAKAR_DEMO_ADMIN_PASSWORD = ((Get-Content $file) -match '^Admin__Password=') -replace '^Admin__Password=',''
+python scripts/configure-four-zone-demo.py --api http://127.0.0.1:8099 --manifest docs/ai/four-zone-10-rois/manifest.json --videos docs/ai/four-zone-10-rois/videos
+
+docker rm -f pakar-import
+$env:PAKAR_DEMO_ADMIN_EMAIL = $null; $env:PAKAR_DEMO_ADMIN_PASSWORD = $null
+```
+
+Each zone prints `10/10 slots calibrated`. The script stops without writing if a camera already has another video or other
+slot shapes.
 
 ## 1. Start the machine
 

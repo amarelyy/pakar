@@ -1,6 +1,6 @@
 # PAKAR Status: Done, Problems and Mismatches
 
-## Current state, 2026-11-29 (branch `azure`)
+## Current state, 2026-11-30 (branch `azure`)
 
 Open work is in [TODO.md](TODO.md); older checks are in [the archive](../archive/status-history.md).
 
@@ -19,9 +19,9 @@ Functional requirements:
 
 | State | Requirements |
 | --- | --- |
-| Implemented for local verification | FR 2 to 9 and FR 12 to 17 |
+| Implemented for local verification | FR 2 to 9 and FR 13 to 17; FR 12 checked with the demo recordings |
 | Partly | FR 1 (estimated 8 to 11 s instead of 5), FR 10 and 11 (working with the demo recordings on a test computer, not yet on the virtual machine) |
-| Not built (product goals) | Prediction, usage charts, full-capacity alerts, saved zones |
+| Not built (product goals) | Prediction, usage charts and analytics dashboard (the history API exists), full-capacity alerts, saved zones |
 
 ## Speed with the demo recordings, 2026-11-29
 
@@ -38,8 +38,20 @@ Worker limit 1.25 CPU, 0.5 frames per second requested, one inference thread.
 | Analysed frames per second and recording | 0.31 to 0.40 | 0.5 | Worker falls behind |
 | Worker memory | 396 MiB of 2 GiB | | Enough |
 
+### 30 minute run
+
+Same setup, 2026-11-29.
+
+| Measure | Result |
+| --- | --- |
+| Stability | 0 failed requests, no restart and no out-of-memory in three containers; 5 short database connection errors, all recovered |
+| Worker CPU | Mean 121 %, 95th percentile 131 %, peak 133 % |
+| Memory | Worker 330 to 429 MiB; about 437 MiB some ten hours later |
+| Cameras | All four active in every sample; 309 zone count changes |
+| Inactive camera (FR 12) | Saved as inactive 121 to 132 s after the worker stopped, map slots shown as unknown, still inactive after an API restart, active again 10 s after the worker started |
+
 Open: how to reduce the load (smaller recordings or a different way of reading them) is under discussion. The virtual
-machine is slower than the test computer. Not run: 30 minutes, the inactive-camera check, model accuracy.
+machine is slower than the test computer. Not run: timing of FR 1 on the map, model accuracy.
 
 ## Deployment rehearsal, 2026-11-28
 
@@ -60,7 +72,7 @@ Open:
 | Item | Detail |
 | --- | --- |
 | Real virtual machine | Not run: Azure commands, DNS label, certificate, firewall rules, real swap |
-| Parking videos | None yet, so FR 1, 10, 11 and 12 cannot be shown with video |
-| FR 4 | The API answers, but no suggestion appears while no zone has a live reading |
+| Parking videos | Four demo clips of one camera angle (added 2026-11-29); recordings of the real parking areas are not available |
+| FR 4 | Responds within the target; verify the suggestion with a full zone on the virtual machine |
 | Map page | Search, alternate-zone suggestions and the report form are restored; verify them over HTTPS on the Azure VM |
-| Production data | Four faculty zones and one administrator set on 2026-11-28; slot polygons and video names open |
+| Production data | Four faculty zones, one administrator, video names, reference images and slot shapes set (2026-11-29) |

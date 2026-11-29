@@ -1,6 +1,6 @@
 # PAKAR To-Do
 
-## Open now (2026-11-29, branch `azure`)
+## Open now (2026-11-30, branch `azure`)
 
 The web app, the API and the AI all run on the Azure virtual machine; the database is on Neon. Older plans are in
 [the archive](../archive/todo-history.md).
@@ -23,7 +23,8 @@ The web app, the API and the AI all run on the Azure virtual machine; the databa
 - [x] Load the video names, reference images and slot shapes into the rehearsal and production databases, 2026-11-29
 - [ ] Confirm the source of the clips and that they may be published
 - [ ] Recordings of the real parking area of each zone, if the team gets them
-- [ ] Run all videos for 30 minutes; record CPU, memory and delay; check the inactive flag (FR 12). A 7 minute run on 2026-11-29 is recorded in [status-and-issues.md](status-and-issues.md)
+- [x] Run all videos for 30 minutes; record CPU and memory; check the inactive flag (FR 12), 2026-11-29
+- [ ] Time the delay from a change in the video to the map (FR 1)
 - [ ] Confirm the model: the file is YOLOv8n, the project documents say YOLO26n
 - [ ] Measure the accuracy (precision and recall) on labelled frames
 - [ ] Measure again on the virtual machine (2 vCPU)
@@ -69,7 +70,8 @@ Search, alternatives, report submission and report status are restored in the re
 ### Planned features, not built
 
 - [ ] Availability prediction and the Plan page
-- [ ] Usage charts from the detection history
+- [ ] Analytics dashboard: usage charts from the detection history (`GET /api/history/zones/{id}` already gives hourly and
+      daily occupancy; no page shows it)
 - [ ] Full-capacity alerts
 - [ ] Saved zones
 - [ ] Zone code search

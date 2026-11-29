@@ -69,7 +69,7 @@ VERCEL VERSION (before)                      AZURE VERSION (branch azure)
 | API | A team computer, reached through a temporary tunnel | Container on the same machine |
 | Address | Two addresses; the API address changes when the tunnel restarts | One fixed address for web and API |
 | AI detection | In the admin's browser; the page must stay open | Separate container that runs by itself |
-| Video source | File chosen on the admin's computer | Recorded files on the VM. The local rehearsal uses four demo clips. |
+| Video source | File chosen on the admin's computer | Recorded files on the VM (four demo clips) |
 | HTTPS | Provided by Vercel and the tunnel | Caddy with a Let's Encrypt certificate |
 | Cross-origin setting (CORS) | Must list the Vercel address | Not needed, one address |
 | Secrets | Stored on the team computer | `.env` file on the machine |

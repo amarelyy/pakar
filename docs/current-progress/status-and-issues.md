@@ -12,16 +12,34 @@ Open work is in [TODO.md](TODO.md); older checks are in [the archive](../archive
 | Rehearsal | The deployment steps passed on test setups before the real machine (below) |
 | Web | Responsive boxed map with 2-second polling, a toast after report submission, zone search, alternatives and reporting. Users can change their password at `/account/password`. Admin pages include zones, cameras, users (with password reset), reports, polygons, the feeder and the recording monitor |
 | AI | Slot model (YOLOv8n, `empty` and `occupied`) runs in the worker container; accuracy not measured |
-| Videos | Four demo recordings with ten slot shapes each in `docs/ai/four-zone-10-rois`; not yet loaded into the databases or run on the target |
-| Database | Production holds the four faculty zones and one active administrator. Migration `AddZoneMapArea` is applied to the rehearsal branch and **not yet to production** |
+| Videos | Four demo recordings (one camera angle, ten slot shapes each) are set in the rehearsal and production databases. Measured on a test computer, not yet on the virtual machine |
+| Database | Neon. All seven migrations applied to rehearsal and production. Production holds the four faculty zones, their video settings and one active administrator |
 
 Functional requirements:
 
 | State | Requirements |
 | --- | --- |
 | Implemented for local verification | FR 2 to 9 and FR 12 to 17 |
-| Partly | FR 1 (about 6 to 8 s instead of 5; the map now polls every 2 s, the AI samples at 0.5 frames per second), FR 10 and 11 (technical test only) |
+| Partly | FR 1 (estimated 8 to 11 s instead of 5), FR 10 and 11 (working with the demo recordings on a test computer, not yet on the virtual machine) |
 | Not built (product goals) | Prediction, usage charts, full-capacity alerts, saved zones |
+
+## Speed with the demo recordings, 2026-11-29
+
+Published images of commit `fe7aeac`, four 1280x720 recordings, rehearsal database, seven minutes on a test computer.
+Worker limit 1.25 CPU, 0.5 frames per second requested, one inference thread.
+
+| Measure | Result | Target | Verdict |
+| --- | --- | --- | --- |
+| Search (FR 2), 95th percentile | 0.44 s | 2 s | Met |
+| Alternate zone (FR 4), 95th percentile and slowest | 0.74 s, 1.52 s | 3 s | Response time met; no zone was full |
+| Zone counts from the recordings (FR 10, 11) | 77 changes, all four zones live | Counts follow the video | Working |
+| Change visible on the map (FR 1) | About 8 to 11 s (calculated, not timed) | 5 s | Not met |
+| Worker CPU, mean and peak | 121 %, 133 % | Below 100 % | Not met, at its limit |
+| Analysed frames per second and recording | 0.31 to 0.40 | 0.5 | Worker falls behind |
+| Worker memory | 396 MiB of 2 GiB | | Enough |
+
+Open: how to reduce the load (smaller recordings or a different way of reading them) is under discussion. The virtual
+machine is slower than the test computer. Not run: 30 minutes, the inactive-camera check, model accuracy.
 
 ## Deployment rehearsal, 2026-11-28
 

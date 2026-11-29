@@ -13,3 +13,5 @@ py scripts/configure-four-zone-demo.py --manifest docs/ai/four-zone-10-rois/mani
 Set the API and worker video directories to the same four files. For the Azure VM, copy the clips into `artifacts/vm-assets/videos/` before upload. See the [Azure VM runbook](../../../infra/vm/README.md).
 
 The importer fills missing polygons when existing ones match. It stops before writing if a source still uses an older clip or different geometry. For a database already configured with the earlier DTETI/TNTF camera angle, preserve its calibration separately and explicitly replace the old source configuration before importing this one.
+
+Loaded on 2026-11-29 into the rehearsal and production databases. The origin of the recording is not recorded here.

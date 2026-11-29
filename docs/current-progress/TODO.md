@@ -19,15 +19,17 @@ The web app, the API and the AI all run on the Azure virtual machine; the databa
 ### AI and video
 
 - [x] Demo recordings and slot shapes: four clips, ten slots each, in `docs/ai/four-zone-10-rois` (they show one camera angle)
-- [ ] Copy the clips to `artifacts/vm-assets/videos/`
-- [ ] Load the video names, reference images and slot shapes into the rehearsal database, then into production
+- [x] Copy the clips to `artifacts/vm-assets/videos/` on the deploying computer, 2026-11-29
+- [x] Load the video names, reference images and slot shapes into the rehearsal and production databases, 2026-11-29
+- [ ] Confirm the source of the clips and that they may be published
 - [ ] Recordings of the real parking area of each zone, if the team gets them
-- [ ] Run all videos for 30 minutes; record CPU, memory and delay; check the inactive flag (FR 12)
+- [ ] Run all videos for 30 minutes; record CPU, memory and delay; check the inactive flag (FR 12). A 7 minute run on 2026-11-29 is recorded in [status-and-issues.md](status-and-issues.md)
 - [ ] Confirm the model: the file is YOLOv8n, the project documents say YOLO26n
 - [ ] Measure the accuracy (precision and recall) on labelled frames
 - [ ] Measure again on the virtual machine (2 vCPU)
-- [ ] Update within 5 seconds (FR 1): about 6 to 8 seconds since the map refresh dropped from 4 to 2 seconds on 2026-11-29; the rest is the 0.5 frames per second sampling.
-      Check whether the video reader's seek for every sample is the main cost
+- [ ] Update within 5 seconds (FR 1): estimated 8 to 11 seconds with the four demo recordings on 2026-11-29
+- [ ] Bring the worker below one CPU core (measured 121 % mean). Options to discuss: smaller recordings (for example
+      640x360; the slot shapes are relative and stay valid) or reading the video in order instead of seeking for every sample
 
 ### Web verification on the Azure VM
 
@@ -53,8 +55,9 @@ Search, alternatives, report submission and report status are restored in the re
 ### Deployment and closing
 
 - [x] Apply migration `AddZoneMapArea` to the rehearsal database, 2026-11-29
-- [ ] Apply migration `AddZoneMapArea` to production (required before the new API runs on it)
-- [ ] Set `IMAGE_TAG` in `infra/vm/.env.production` to the latest published commit
+- [x] Apply migration `AddZoneMapArea` to production, 2026-11-29
+- [ ] Before deploying, set `IMAGE_TAG` in `infra/vm/.env.production` to the latest commit whose `images` run passed
+      (set to `fe7aeac` on 2026-11-29)
 - [ ] Deploy from one day before the presentation ([deployment guide](../../infra/vm/README.md))
 - [ ] Verify on the machine: HTTPS, closed test routes, FR 1 to FR 17, timing, resources
 - [ ] Have a teammate follow the runbook

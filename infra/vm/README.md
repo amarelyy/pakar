@@ -21,6 +21,32 @@ Replace every `<...>`. Commands run on your computer (PowerShell, repository roo
 - For a local rehearsal, [the four-zone demo setup](../vercel/README.md#local-four-zone-demo) accepts the Azure seed
   names and configures the matching reference frames and polygons. Use the team's final recordings for deployment.
 
+## Database and videos
+
+Do this before the first start with a new database or a new version.
+
+**Migrations.** The API does not change the database on the server. Apply new migrations from your computer, first to a
+test branch, then to production, with the **direct** (not pooled) connection string of that branch:
+
+```powershell
+$env:DATABASE_URL_UNPOOLED = "<direct connection string>"; $env:DATABASE_URL = $env:DATABASE_URL_UNPOOLED
+dotnet ef migrations list --project src/Pakar.Migrations.Postgres --startup-project src/Pakar.Api   # shows (Pending)
+dotnet ef database update --project src/Pakar.Migrations.Postgres --startup-project src/Pakar.Api
+$env:DATABASE_URL = $null; $env:DATABASE_URL_UNPOOLED = $null
+```
+
+**Videos.** The video files are not stored in the database.
+
+| Stored where | What |
+| --- | --- |
+| Folder `artifacts/vm-assets/videos/`, on the server `/opt/pakar/assets/videos/` | The video files, read by the worker and the API |
+| Database | Per camera: the video file name, one reference image and the slot shapes |
+
+Both are needed: copy the files, and set the database once per database, either on the admin pages (**Cameras**, then
+**Slot polygon editor**) or, for the four demo clips, with `scripts/configure-four-zone-demo.py` as described in
+[the demo notes](../../docs/ai/four-zone-10-rois/README.md). The script only accepts an API on your own computer; that API
+decides which database is changed.
+
 ## 1. Start the machine
 
 ```powershell

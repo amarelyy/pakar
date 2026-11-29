@@ -1,6 +1,6 @@
 # PAKAR To-Do
 
-## Open now (2026-11-28, branch `azure`)
+## Open now (2026-11-29, branch `azure`)
 
 The web app, the API and the AI all run on the Azure virtual machine; the database is on Neon. Older plans are in
 [the archive](../archive/todo-history.md).
@@ -18,8 +18,10 @@ The web app, the API and the AI all run on the Azure virtual machine; the databa
 
 ### AI and video
 
-- [ ] One parking video per zone from a fixed camera, in `artifacts/vm-assets/videos/`
-- [ ] Set the video name on each camera and draw the slot polygons
+- [x] Demo recordings and slot shapes: four clips, ten slots each, in `docs/ai/four-zone-10-rois` (they show one camera angle)
+- [ ] Copy the clips to `artifacts/vm-assets/videos/`
+- [ ] Load the video names, reference images and slot shapes into the rehearsal database, then into production
+- [ ] Recordings of the real parking area of each zone, if the team gets them
 - [ ] Run all videos for 30 minutes; record CPU, memory and delay; check the inactive flag (FR 12)
 - [ ] Confirm the model: the file is YOLOv8n, the project documents say YOLO26n
 - [ ] Measure the accuracy (precision and recall) on labelled frames
@@ -50,6 +52,8 @@ Search, alternatives, report submission and report status are restored in the re
 
 ### Deployment and closing
 
+- [x] Apply migration `AddZoneMapArea` to the rehearsal database, 2026-11-29
+- [ ] Apply migration `AddZoneMapArea` to production (required before the new API runs on it)
 - [ ] Set `IMAGE_TAG` in `infra/vm/.env.production` to the latest published commit
 - [ ] Deploy from one day before the presentation ([deployment guide](../../infra/vm/README.md))
 - [ ] Verify on the machine: HTTPS, closed test routes, FR 1 to FR 17, timing, resources

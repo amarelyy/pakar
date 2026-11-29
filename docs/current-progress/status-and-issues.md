@@ -1,6 +1,6 @@
 # PAKAR Status: Done, Problems and Mismatches
 
-## Current state, 2026-11-28 (branch `azure`)
+## Current state, 2026-11-29 (branch `azure`)
 
 Open work is in [TODO.md](TODO.md); older checks are in [the archive](../archive/status-history.md).
 
@@ -12,8 +12,8 @@ Open work is in [TODO.md](TODO.md); older checks are in [the archive](../archive
 | Rehearsal | The deployment steps passed on test setups before the real machine (below) |
 | Web | Responsive boxed map with 2-second polling, a toast after report submission, zone search, alternatives and reporting. Users can change their password at `/account/password`. Admin pages include zones, cameras, users (with password reset), reports, polygons, the feeder and the recording monitor |
 | AI | Slot model (YOLOv8n, `empty` and `occupied`) runs in the worker container; accuracy not measured |
-| Videos | No parking video yet, so no zone shows live data |
-| Database | Production holds the four faculty zones and one active administrator |
+| Videos | Four demo recordings with ten slot shapes each in `docs/ai/four-zone-10-rois`; not yet loaded into the databases or run on the target |
+| Database | Production holds the four faculty zones and one active administrator. Migration `AddZoneMapArea` is applied to the rehearsal branch and **not yet to production** |
 
 Functional requirements:
 

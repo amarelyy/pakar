@@ -70,12 +70,13 @@ def same_polygons(left, right):
     )
 
 
-def configure(base, video_dir, email, password):
+def configure(base, video_dir, email, password, manifest_path=None):
     base = base.rstrip("/")
     url = urlparse(base)
     if url.scheme not in {"http", "https"} or url.hostname not in {"127.0.0.1", "localhost", "::1"} or url.path:
         raise ValueError("Use the base address of a local PAKAR demo API.")
-    fixtures = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest_path = manifest_path or MANIFEST
+    fixtures = json.loads(manifest_path.read_text(encoding="utf-8"))
     media = {}
     for fixture in fixtures:
         video = video_dir / fixture["videoFile"]
@@ -84,7 +85,10 @@ def configure(base, video_dir, email, password):
                 raise ValueError(f"Video checksum mismatch: {video.name}")
         if fixture["capacity"] != len(fixture["slots"]):
             raise ValueError(f"Inconsistent polygon fixture: {fixture['zone']}")
-        media[fixture["zone"]] = reference_jpeg(video)
+        image = fixture.get("referenceImage")
+        if image and Path(image).name != image:
+            raise ValueError(f"Expected a reference image file name for {fixture['zone']}")
+        media[fixture["zone"]] = (manifest_path.parent / image).read_bytes() if image else reference_jpeg(video)
 
     token = request(base, "POST", "/api/auth/login", data={"email": email, "password": password})["token"]
     cameras = request(base, "GET", "/api/cameras", token)
@@ -112,20 +116,23 @@ def configure(base, video_dir, email, password):
         ]
         if camera["videoFile"] not in ("", fixture["videoFile"]):
             raise ValueError(f"A different video is configured for {zone['name']}")
-        if current["slots"] and not same_polygons(current["slots"], slots):
+        existing = current["slots"]
+        existing_ids = {item["spotId"] for item in existing}
+        expected_subset = [item for item in slots if item["spotId"] in existing_ids]
+        if not same_polygons(existing, expected_subset):
             raise ValueError(f"Different polygons are already configured for {zone['name']}")
         if camera["hasReferenceFrame"] and camera["videoFile"] != fixture["videoFile"]:
             raise ValueError(f"A reference image is already configured for {zone['name']}")
-        prepared.append((zone, fixture, camera, url, slots, bool(current["slots"])))
+        prepared.append((zone, fixture, camera, url, slots, len(existing) < len(slots)))
 
-    for zone, fixture, camera, url, slots, has_polygons in prepared:
+    for zone, fixture, camera, url, slots, needs_polygons in prepared:
         if not camera["videoFile"]:
             request(base, "PUT", url, token,
                     {"name": camera["name"], "zoneId": zone["id"], "videoFile": fixture["videoFile"]})
         if not camera["hasReferenceFrame"]:
             body, content_type = multipart_jpeg(media[fixture["zone"]])
             request(base, "PUT", f"{url}/reference-frame", token, body, content_type)
-        if not has_polygons:
+        if needs_polygons:
             request(base, "PUT", f"{url}/rois", token, {"slots": slots})
         saved = request(base, "GET", f"{url}/rois", token)
         if not same_polygons(saved["slots"], slots):
@@ -137,5 +144,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--api", default="http://127.0.0.1:5249")
     parser.add_argument("--videos", required=True, type=Path)
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
     args = parser.parse_args()
-    configure(args.api, args.videos, os.environ["PAKAR_DEMO_ADMIN_EMAIL"], os.environ["PAKAR_DEMO_ADMIN_PASSWORD"])
+    configure(args.api, args.videos, os.environ["PAKAR_DEMO_ADMIN_EMAIL"],
+              os.environ["PAKAR_DEMO_ADMIN_PASSWORD"], args.manifest)

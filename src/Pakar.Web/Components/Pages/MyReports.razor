@@ -6,10 +6,13 @@
 
 <PageTitle>My Reports · PAKAR</PageTitle>
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-    <h1 class="mb-0">My Reports</h1>
-    <a class="btn btn-ui" href="">Back to the map</a>
-</div>
+<header class="page-title">
+    <div>
+        <p class="eyebrow mb-1">Your account</p>
+        <h1>My reports</h1>
+    </div>
+    <a class="btn btn-ui" href=""><span aria-hidden="true">←</span> Back to the map</a>
+</header>
 
 @if (loading)
 {
@@ -27,9 +30,10 @@ else if (error is not null)
 }
 else if (reports.Count == 0)
 {
-    <div class="card p-3">
+    <div class="card empty-state">
         <h2 class="h5">No reports yet</h2>
-        <p class="mb-0">Select a zone on the map to report an incorrect parking space status.</p>
+        <p class="mb-3">Select a zone on the map to report an incorrect parking space status.</p>
+        <div><a class="btn btn-ui btn-ui-primary" href="">Open the map</a></div>
     </div>
 }
 else
@@ -41,7 +45,7 @@ else
         @foreach (var report in reports)
         {
             <div class="col" @key="report.Id">
-                <article class="card h-100 p-3">
+                <article class="card report-card h-100">
                     <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
                         <h2 class="h5 mb-0">@report.SpotName</h2>
                         <StatusChip Status="@report.Status" />

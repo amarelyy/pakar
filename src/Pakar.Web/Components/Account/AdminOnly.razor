@@ -11,12 +11,18 @@
         <p role="status">Checking access...</p>
         break;
     case AccessState.SignedOut:
-        <h1>Admin area</h1>
-        <p>Please <a href="login">log in</a> with an admin account to continue.</p>
+        <div class="card empty-state">
+            <h1 class="h4">Admin area</h1>
+            <p class="mb-3">Log in with an admin account to continue.</p>
+            <div><a class="btn btn-ui btn-ui-primary" href="login">Log in</a></div>
+        </div>
         break;
     case AccessState.NotAdmin:
-        <h1>Access denied</h1>
-        <p role="alert">This page is only available to administrators.</p>
+        <div class="card empty-state">
+            <h1 class="h4">Access denied</h1>
+            <p class="mb-3" role="alert">This page is only available to administrators.</p>
+            <div><a class="btn btn-ui" href="">Back to the map</a></div>
+        </div>
         break;
     default:
         @ChildContent

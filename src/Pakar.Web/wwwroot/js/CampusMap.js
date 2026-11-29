@@ -1,7 +1,7 @@
 // Leaflet renders the geography. Blazor owns selection, availability and realtime state.
 window.campusMap = (() => {
-    const colors = { available: '#0f7a4a', almost_full: '#e39b00', full: '#c42b2b', unknown: '#9aa3ae' };
-    const departmentCodes = { TK: 'DTK', TMI: 'DTMI', TETI: 'DTETI', TNTF: 'TNTF' };
+    const colors = { available: '#149e64', almost_full: '#f0a20f', full: '#d8283c', unknown: '#9aa5b1' };
+    const departmentCodes = { TK: 'DTK', TMI: 'DTMI', TETI: 'DTETI', TNTF: 'DTNTF' };
     let campusBounds;
     let map, zonesLayer, spotsLayer, reference, resizeObserver, selected;
     let zones = [];
@@ -106,10 +106,10 @@ window.campusMap = (() => {
             const color = zone.stale ? colors.unknown : (colors[zone.status] || colors.unknown);
             const isSelected = zone.id === selected;
             const options = {
-                color: isSelected ? '#1f4fd8' : color,
-                weight: isSelected ? 3 : 2,
+                color: isSelected ? '#1d9ad6' : color,
+                weight: isSelected ? 4 : 2,
                 fillColor: color,
-                fillOpacity: zone.stale ? .1 : .2,
+                fillOpacity: zone.stale ? .1 : isSelected ? .3 : .22,
                 dashArray: zone.stale ? '4 4' : undefined
             };
             const shape = zone.mapArea?.points.length >= 3
@@ -178,7 +178,7 @@ window.campusMap = (() => {
                 const status = zone.waitingForSource ? 'Unknown' : (labels[spot.observedStatus] || 'Unknown');
                 label.textContent = spot.name + ': ' + status;
                 L.circleMarker([spot.latitude, spot.longitude], {
-                    radius: 4, weight: 1, color: '#fff', fillColor, fillOpacity: 1
+                    radius: 5, weight: 2, color: '#fff', fillColor, fillOpacity: 1
                 }).bindTooltip(label).addTo(spotsLayer);
             }
         }

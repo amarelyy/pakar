@@ -2,19 +2,28 @@
 
 <div class="parking-page">
     <div class="parking-heading">
-        <div>
-            <p class="eyebrow">FACULTY OF ENGINEERING · UNIVERSITAS GADJAH MADA</p>
-            <h1>Find parking</h1>
-            <p class="muted">Check which parking zones have free spaces.</p>
+        <div class="parking-heading-text">
+            <p class="eyebrow">Faculty of Engineering · Universitas Gadjah Mada</p>
+            <h1>Let's find you a spot</h1>
+            <p class="parking-lead">Live free spaces for every parking zone at FT UGM.</p>
             @if (state.Zones.Any(zone => zone.IsDemo))
             {
-                <p class="muted parking-demo-note">Local demo · zones marked Demo data show simulated availability.</p>
+                <p class="parking-demo-note">Local demo · zones marked Demo data show simulated availability.</p>
             }
         </div>
-        <span class="connection-label @(!loading && error is null ? "online" : "offline")" role="status">
-            <span aria-hidden="true">●</span>
-            @(loading ? "Loading parking data…" : error is null ? "Updates every 2 seconds" : "Updates interrupted")
-        </span>
+        <div class="parking-heading-side">
+            @if (!loading && error is null && state.Zones.Count > 0)
+            {
+                <div class="parking-summary" aria-label="Free spaces across campus">
+                    <strong class="tnum">@state.Zones.Where(zone => !state.IsWaitingForSource(zone)).Sum(zone => zone.AvailableSpots)</strong>
+                    <span>free spaces<br />across @state.Zones.Count zones</span>
+                </div>
+            }
+            <span class="connection-label @(!loading && error is null ? "online" : "offline")" role="status">
+                <span class="connection-dot" aria-hidden="true"></span>
+                @(loading ? "Loading parking data…" : error is null ? "Live · updates every 2 seconds" : "Updates interrupted")
+            </span>
+        </div>
     </div>
 
     <div class="parking-workspace">

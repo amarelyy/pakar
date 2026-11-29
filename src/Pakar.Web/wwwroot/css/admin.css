@@ -20,9 +20,9 @@
 
 .admin-heading h1 {
     margin: 0;
-    font-size: clamp(1.75rem, 3vw, 2.25rem);
-    font-weight: 700;
-    letter-spacing: -.025em;
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+    font-weight: 800;
+    letter-spacing: -.01em;
 }
 
 .admin-section-title {
@@ -34,8 +34,9 @@
 .admin-panel {
     min-width: 0;
     border: 1px solid var(--hairline);
-    border-radius: .875rem;
+    border-radius: var(--radius);
     background: var(--card);
+    box-shadow: var(--shadow-sm);
 }
 
 .admin-form {
@@ -61,8 +62,9 @@
 .admin-label {
     display: block;
     margin-bottom: .375rem;
+    color: var(--ink-soft);
     font-size: .875rem;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .admin-label span {
@@ -150,10 +152,13 @@ textarea.admin-input {
 }
 
 .admin-table thead th {
-    background: #f8f9fb;
+    background: #f6f8fa;
     color: var(--muted);
-    font-size: .8125rem;
-    font-weight: 650;
+    font-family: var(--font-display);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
 }
 
 .admin-table tbody tr:last-child > * {
@@ -161,12 +166,12 @@ textarea.admin-input {
 }
 
 .admin-table tbody tr:hover > * {
-    --bs-table-bg: #f8faff;
+    --bs-table-bg: #f4fafd;
 }
 
 .admin-table .admin-cell-name {
     min-width: 9rem;
-    font-weight: 650;
+    font-weight: 700;
 }
 
 .admin-cell-name .cell-sub {
@@ -278,4 +283,122 @@ textarea.admin-input {
     .admin-form-actions > .btn {
         flex: 1;
     }
+}
+
+/* Admin home */
+.admin-hero {
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+    padding: 1.75rem 2rem;
+    border-radius: var(--radius-lg);
+    background:
+        radial-gradient(circle at 100% 0%, transparent 0 90px, rgba(255, 255, 255, .06) 91px 130px, transparent 131px),
+        linear-gradient(120deg, var(--ink) 0%, #33424f 100%);
+    color: #fff;
+    box-shadow: var(--shadow);
+}
+
+.admin-hero .eyebrow {
+    margin-bottom: .4rem;
+    color: #ff9aa5;
+}
+
+.admin-hero h1 {
+    margin: 0;
+    color: #fff;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+}
+
+.admin-hero p:last-child {
+    margin: .4rem 0 0;
+    color: rgba(255, 255, 255, .78);
+}
+
+.admin-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 1rem;
+}
+
+.admin-tile {
+    --tile-color: var(--sky);
+    --tile-soft: var(--sky-soft);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1.1rem 1.1rem 1.1rem 1.2rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--ink);
+    text-decoration: none;
+    box-shadow: var(--shadow-sm);
+    transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+
+.admin-tile.brand { --tile-color: var(--brand); --tile-soft: var(--brand-soft); }
+.admin-tile.ink { --tile-color: var(--ink); --tile-soft: #e7ebef; }
+
+.admin-tile:hover {
+    border-color: var(--tile-color);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    transform: translateY(-2px);
+}
+
+.admin-tile:focus-visible {
+    outline: 2px solid var(--sky);
+    outline-offset: 2px;
+}
+
+.admin-tile-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: var(--tile-soft);
+    color: var(--tile-color);
+}
+
+.admin-tile-text {
+    display: grid;
+    gap: .2rem;
+    min-width: 0;
+}
+
+.admin-tile-text strong {
+    font-family: var(--font-display);
+    font-size: .95rem;
+}
+
+.admin-tile-text span {
+    color: var(--muted);
+    font-size: .85rem;
+    line-height: 1.35;
+}
+
+.admin-tile-arrow {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 1.5rem;
+    line-height: 1;
+    transition: color .15s, transform .15s;
+}
+
+.admin-tile:hover .admin-tile-arrow {
+    color: var(--tile-color);
+    transform: translateX(3px);
+}
+
+@media (max-width: 575px) {
+    .admin-hero { padding: 1.35rem 1.25rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-tile, .admin-tile:hover, .admin-tile-arrow { transition: none; transform: none; }
 }

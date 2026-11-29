@@ -7,11 +7,16 @@
 
 <PageTitle>Log in</PageTitle>
 
-<h1>Log in</h1>
-
+<div class="auth-shell">
+<section class="auth-card">
+<header class="auth-card-head">
+    <h1>Welcome back</h1>
+    <p>Log in to report parking issues and follow your reports.</p>
+</header>
+<div class="auth-card-body">
 @if (Registered)
 {
-    <p class="text-success" role="status">Account created. Please log in.</p>
+    <p class="notice success" role="status">Account created. Please log in.</p>
 }
 
 <EditForm Model="model" OnValidSubmit="HandleLogin" class="auth-form">
@@ -39,7 +44,10 @@
     </button>
 </EditForm>
 
-<p class="mt-3">No account yet? <a href="register">Register</a></p>
+<p class="auth-card-foot">No account yet? <a href="register">Create one</a></p>
+</div>
+</section>
+</div>
 
 @code {
     [SupplyParameterFromQuery(Name = "registered")]

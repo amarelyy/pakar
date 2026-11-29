@@ -6,7 +6,13 @@
 
 <PageTitle>Create an account</PageTitle>
 
-<h1>Create an account</h1>
+<div class="auth-shell">
+<section class="auth-card">
+<header class="auth-card-head">
+    <h1>Create an account</h1>
+    <p>Join PAKAR to report parking spaces that look wrong.</p>
+</header>
+<div class="auth-card-body">
 
 <EditForm Model="model" OnValidSubmit="HandleRegister" class="auth-form">
     <DataAnnotationsValidator />
@@ -39,7 +45,10 @@
     </button>
 </EditForm>
 
-<p class="mt-3">Already have an account? <a href="login">Log in</a></p>
+<p class="auth-card-foot">Already have an account? <a href="login">Log in</a></p>
+</div>
+</section>
+</div>
 
 @code {
     private readonly RegisterModel model = new();

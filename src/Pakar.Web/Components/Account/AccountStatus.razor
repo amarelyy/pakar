@@ -10,12 +10,16 @@
 @if (user is null)
 {
     <NavLink class="btn btn-ui btn-ui-quiet btn-sm" href="login">Log in</NavLink>
-    <a class="btn btn-ui btn-sm" href="register">Register</a>
+    <a class="btn btn-ui btn-ui-primary btn-sm" href="register">Register</a>
 }
 else
 {
     <span class="account-name" title="@user.Email">
-        <strong>@user.Name</strong>@(user.IsAdmin ? " (Admin)" : null)
+        <strong>@user.Name</strong>
+        @if (user.IsAdmin)
+        {
+            <span class="account-role">Admin</span>
+        }
     </span>
     <NavLink class="btn btn-ui btn-ui-quiet btn-sm" href="reports">My Reports</NavLink>
     <NavLink class="btn btn-ui btn-ui-quiet btn-sm" href="account/password">Change password</NavLink>

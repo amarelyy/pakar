@@ -15,9 +15,11 @@ public class ZoneDto
 
     /// <summary>True when an admin forced this status (FR 17) instead of it being computed from the spots.</summary>
     public bool IsOverridden { get; set; }
+    public bool IsDemo { get; set; }
 
     // The numeric ID identifies the same zone in ParkingHub messages.
     public int? ExternalId { get; set; }
+    public ZoneMapAreaDto? MapArea { get; set; }
     public List<SpotDto> Spots { get; set; } = new();
     public List<ZoneSourceDto> Sources { get; set; } = new();
 }

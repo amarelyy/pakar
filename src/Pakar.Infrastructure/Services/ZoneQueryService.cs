@@ -27,6 +27,7 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
                 z.Id,
                 z.Name,
                 z.TotalCapacity,
+                z.MapAreaJson,
                 z.StatusOverride,
                 z.ExternalId,
                 Sources = z.Cameras.Select(c => new ZoneSourceDto(c.ExternalId, c.LastActiveTime)).ToList(),
@@ -49,6 +50,7 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
         var now = clock.GetUtcNow();
         return zones.Select(z =>
         {
+            var isDemo = false;
             foreach (var spot in z.Spots)
             {
                 if (spot.ExternalId is int id && readings.TryGetValue(id, out var reading) &&
@@ -56,6 +58,7 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
                 {
                     spot.ObservedAt = reading.UpdatedAt;
                     spot.ObservedStatus = ObservedOccupancy.StatusAt(reading.Status, reading.UpdatedAt, now);
+                    isDemo |= reading.IsDemo;
                 }
             }
 
@@ -73,7 +76,9 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
                 UnknownSpots = resolved.Unknown,
                 Status = resolved.Status,
                 IsOverridden = z.StatusOverride.HasValue,
+                IsDemo = isDemo,
                 ExternalId = z.ExternalId,
+                MapArea = ZoneMapAreaStorage.Deserialize(z.MapAreaJson),
                 Spots = z.Spots,
                 Sources = z.Sources
             };
@@ -189,10 +194,9 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
         var now = clock.GetUtcNow();
         return rows.Select(r =>
         {
-            var statuses = r.SpotIds.Select(id => readings.TryGetValue(id, out var reading) &&
-                reading.AreaId == r.ExternalId
-                    ? ObservedOccupancy.StatusAt(reading.Status, reading.UpdatedAt, now)
-                    : ObservedOccupancy.Unknown).ToList();
+            var zoneReadings = r.SpotIds.Select(id => readings.GetValueOrDefault(id)).OfType<SpotView>()
+                .Where(reading => reading.AreaId == r.ExternalId).ToList();
+            var statuses = zoneReadings.Select(reading => ObservedOccupancy.StatusAt(reading.Status, reading.UpdatedAt, now)).ToList();
             var capacity = OccupancyCalculator.EffectiveCapacity(r.TotalCapacity, r.SpotIds.Count);
             var occupied = statuses.Count(value => value == "occupied");
             var available = statuses.Count(value => value == "available");
@@ -209,7 +213,8 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
                 r.Longitude,
                 DistanceMeters: null,
                 IsOverridden: r.StatusOverride.HasValue,
-                UnknownSpots: resolved.Unknown);
+                UnknownSpots: resolved.Unknown,
+                IsDemo: zoneReadings.Any(reading => reading.IsDemo));
         }).ToList();
     }
 

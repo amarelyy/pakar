@@ -119,6 +119,29 @@ public class ParkingMapStateTests
     }
 
     [Fact]
+    public void DemoAvailabilityIsShownWithoutACameraHeartbeat()
+    {
+        var zone = MakeZone();
+        zone.IsDemo = true;
+        zone.Sources.Add(new ZoneSourceDto(7, null));
+        foreach (var spot in zone.Spots)
+        {
+            spot.ObservedStatus = "available";
+            spot.ObservedAt = Now;
+        }
+        var state = new ParkingMapState();
+        state.Reset([zone], Now);
+
+        Assert.False(state.IsWaitingForSource(zone));
+        Assert.False(state.IsStale(zone, Now));
+        Assert.Equal("available", state.DisplayStatus(zone));
+        Assert.Equal(3, zone.AvailableSpots);
+
+        zone.IsDemo = false;
+        Assert.True(state.IsWaitingForSource(zone));
+    }
+
+    [Fact]
     public void MissingExternalIdsRequireTheRestFallback()
     {
         var zone = MakeZone();

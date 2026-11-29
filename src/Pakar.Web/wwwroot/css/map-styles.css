@@ -24,6 +24,11 @@
     margin-bottom:0
 }
 
+.parking-demo-note {
+    margin-top:6px;
+    font-size:12px
+}
+
 .connection-label {
     display:inline-flex;
     align-items:center;
@@ -73,18 +78,9 @@
     margin-bottom:10px
 }
 
-.search-row {
-    display:flex;
-    gap:8px
-}
-
-.search-row input {
-    min-width:0
-}
-
 .filter-row {
     display:grid;
-    grid-template-columns:1fr 1fr;
+    grid-template-columns:repeat(2,minmax(0,1fr));
     gap:10px;
     margin-top:14px
 }
@@ -98,6 +94,17 @@
     font-size:12px;
     min-height:36px;
     padding:7px 9px
+}
+
+.filter-row .form-select {
+    padding-right:1.75rem;
+}
+
+.parking-search-actions {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-top:14px;
 }
 
 .zone-list-heading {
@@ -623,11 +630,12 @@
     outline-offset: 2px;
 }
 
-#zone-search {
-    flex: 1;
-    padding: .55rem .7rem;
+#building-picker {
+    min-height: 2.75rem;
+    padding: .55rem 2.25rem .55rem .7rem;
     border: 1px solid #cdd3dc;
     border-radius: 7px;
+    font-size: 14px;
 }
 
 .filter-row .form-control, .filter-row .form-select {

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Pakar.Application.DTOs;
+using Pakar.Application.Validation;
 using Pakar.Web.Services;
 
 namespace Pakar.Web.Components;
@@ -22,24 +23,20 @@ public partial class CampusMap : IAsyncDisposable
     private DateTimeOffset now = DateTimeOffset.UtcNow;
     private Guid? selectedId;
     private AlternateZoneDto? alternate;
-    private HashSet<Guid>? textMatches;
-    private string query = "";
+    private string buildingCode = "";
+    private int? maxDistance;
+    private Guid? zoneFilterId;
     private string status = "";
     private int? minimum;
-    private int searchVersion, alternateVersion;
+    private ParkingZoneSearch appliedSearch = new();
+    private IReadOnlyList<ParkingZoneResult> results = [];
+    private int alternateVersion;
     private bool loading = true;
-    private bool refreshing, searching, alternateLoading, alternateError;
+    private bool refreshing, alternateLoading, alternateError;
     private bool mapReady, focusDetail, disposed;
-    private string? error, searchError, mapError;
+    private string? error, mapError;
 
-    private bool HasFilters => !string.IsNullOrWhiteSpace(query) || status.Length > 0 || minimum.HasValue;
     private ZoneDto? Selected => state.Zones.FirstOrDefault(zone => zone.Id == selectedId);
-    private IEnumerable<ZoneDto> VisibleZones => state.Zones
-        .Where(zone => (textMatches is null || textMatches.Contains(zone.Id)) &&
-                       (status.Length == 0 || zone.Status == status) &&
-                       (!minimum.HasValue || zone.AvailableSpots >= minimum.Value))
-        .OrderByDescending(zone => zone.AvailableSpots)
-        .ThenBy(zone => zone.Name);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -48,7 +45,7 @@ public partial class CampusMap : IAsyncDisposable
             reference = DotNetObjectReference.Create(this);
             try
             {
-                await JS.InvokeVoidAsync("campusMap.init", "campus-map", reference);
+                await JS.InvokeVoidAsync("campusMap.init", "campus-map", reference, ZoneMapAreaRules.CampusBounds);
                 mapReady = true;
             }
             catch (JSException)
@@ -81,6 +78,10 @@ public partial class CampusMap : IAsyncDisposable
             using var client = HttpClients.CreateClient("api");
             var zones = await client.GetFromJsonAsync<List<ZoneDto>>("api/parking/zones", lifetime.Token) ?? [];
             state.Reset(zones, DateTimeOffset.UtcNow);
+            if (zoneFilterId is { } id && zones.All(zone => zone.Id != id))
+                zoneFilterId = null;
+            if (appliedSearch.ZoneId is { } appliedId && zones.All(zone => zone.Id != appliedId))
+                appliedSearch = appliedSearch with { ZoneId = null };
             error = null;
         }
         catch (Exception ex) when (IsConnectionFailure(ex))
@@ -112,53 +113,27 @@ public partial class CampusMap : IAsyncDisposable
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
 
-    private async Task SearchAsync()
+    private void BuildingChanged()
     {
-        if (disposed)
-            return;
-
-        var version = ++searchVersion;
-        var term = query.Trim();
-        searchError = null;
-        searching = term.Length > 0;
-        try
-        {
-            if (term.Length == 0)
-            {
-                textMatches = null;
-                return;
-            }
-
-            using var client = HttpClients.CreateClient("api");
-            // Text matching uses the API so descriptions are included. Filter live counts and status locally.
-            var path = $"api/parking/zones/search?q={Uri.EscapeDataString(term)}&limit=100";
-            var results = await client.GetFromJsonAsync<List<ZoneSummaryDto>>(path, lifetime.Token) ?? [];
-            if (version == searchVersion)
-                textMatches = results.Select(zone => zone.Id).ToHashSet();
-        }
-        catch (Exception ex) when (IsConnectionFailure(ex))
-        {
-            if (version == searchVersion && !disposed)
-            {
-                searchError = "Could not complete the search. Try again.";
-                textMatches = [];
-            }
-        }
-        finally
-        {
-            if (version == searchVersion)
-                searching = false;
-        }
+        if (buildingCode.Length == 0)
+            maxDistance = null;
     }
 
-    private void ResetFilters()
+    private Task ApplySearchAsync()
     {
-        ++searchVersion;
-        query = status = "";
+        var building = CampusBuilding.Destinations.FirstOrDefault(candidate => candidate.Code == buildingCode);
+        appliedSearch = new(building, maxDistance, zoneFilterId, status, minimum);
+        return UpdateViewAsync(fitResults: true);
+    }
+
+    private Task ResetFiltersAsync()
+    {
+        buildingCode = "";
+        maxDistance = null;
+        zoneFilterId = null;
+        status = "";
         minimum = null;
-        textMatches = null;
-        searchError = null;
-        searching = false;
+        return ApplySearchAsync();
     }
 
     [JSInvokable]
@@ -178,6 +153,14 @@ public partial class CampusMap : IAsyncDisposable
             await JS.InvokeVoidAsync("campusMap.focusZone", id.ToString());
 
         await UpdateViewAsync(refreshAlternate: true);
+    }
+
+    private async Task SelectAlternativeAsync(Guid id)
+    {
+        if (results.All(result => result.Zone.Id != id))
+            await ResetFiltersAsync();
+
+        await SelectAsync(id);
     }
 
     private async Task CloseDetailAsync()
@@ -229,26 +212,34 @@ public partial class CampusMap : IAsyncDisposable
         alternateLoading = alternateError = false;
     }
 
-    private async Task UpdateViewAsync(bool refreshAlternate = false)
+    private async Task UpdateViewAsync(bool refreshAlternate = false, bool fitResults = false)
     {
         if (disposed)
             return;
 
         now = DateTimeOffset.UtcNow;
         var availabilityChanged = state.Refresh(now);
+        results = appliedSearch.Apply(state);
+        if (selectedId is { } id && results.All(result => result.Zone.Id != id))
+        {
+            selectedId = null;
+            focusDetail = false;
+        }
         if (Selected?.Status != "full")
             ClearAlternate();
 
         StateHasChanged();
         if (mapReady)
         {
-            var zones = state.Zones.Select(zone => new
+            var zones = results.Select(result => result.Zone).Select(zone => new
             {
-                zone.Id, zone.Name, zone.Status, zone.AvailableSpots, zone.UnknownSpots, zone.Spots,
+                zone.Id, zone.Name, zone.Status, zone.AvailableSpots, zone.UnknownSpots, zone.Spots, zone.MapArea, zone.IsDemo,
                 WaitingForSource = state.IsWaitingForSource(zone),
                 Stale = state.IsStale(zone, now)
             }).ToArray();
             await JS.InvokeVoidAsync("campusMap.renderZones", zones, selectedId?.ToString());
+            if (fitResults)
+                await JS.InvokeVoidAsync("campusMap.fit");
         }
 
         if (refreshAlternate || availabilityChanged)
@@ -257,7 +248,9 @@ public partial class CampusMap : IAsyncDisposable
 
     private async Task FitMapAsync()
     {
-        if (mapReady)
+        if (appliedSearch.IsFiltered)
+            await ResetFiltersAsync();
+        else if (mapReady)
             await JS.InvokeVoidAsync("campusMap.fit");
     }
 

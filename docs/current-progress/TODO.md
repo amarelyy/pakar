@@ -45,7 +45,7 @@ Search, alternatives, report submission and report status are restored in the re
 - [x] Seed zones, spots and cameras in one transaction and respect archived zones.
 - [x] Limit repeated login and registration attempts, 2026-11-28
 - [x] API to change your own password and for an admin to reset one, 2026-11-28
-- [ ] Web pages to change and to reset a password
+- [x] Web pages to change and to reset a password, 2026-11-29 (`/account/password` and "Set password" on Admin → Users)
 - [ ] Decide whether the videos and the model stay downloadable from the web server
 
 ### Deployment and closing

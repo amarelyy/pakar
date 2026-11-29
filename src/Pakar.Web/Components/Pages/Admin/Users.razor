@@ -1,5 +1,6 @@
 @page "/admin/users"
 @using Pakar.Web.Components.Admin
+@using Pakar.Domain.Services
 @inject AuthenticatedApiClient Api
 @inject UserSession Session
 
@@ -58,6 +59,39 @@
                     <button type="button" class="btn btn-ui" disabled="@saving" @onclick="CancelEdit">Cancel</button>
                     <button type="submit" class="btn btn-ui btn-ui-primary" disabled="@saving">
                         @(saving ? "Saving..." : "Save changes")
+                    </button>
+                </div>
+            </div>
+        </form>
+    }
+
+    @if (resetRow is { } target)
+    {
+        <form class="admin-panel admin-form" aria-labelledby="reset-password-title"
+              @onsubmit="ResetPasswordAsync" @onsubmit:preventDefault>
+            <div class="admin-form-body">
+                <h2 id="reset-password-title" class="admin-section-title">Set a new password for @target.Name</h2>
+                <p class="muted">Tell the user the new password in person. Their current sessions stay signed in until they expire.</p>
+                <fieldset class="admin-form-fields" disabled="@saving">
+                    <div>
+                        <label for="reset-password" class="admin-label">New password</label>
+                        <input id="reset-password" type="password" class="form-control admin-input" @ref="resetPasswordInput"
+                               @bind="resetPassword" autocomplete="new-password" maxlength="@PasswordRules.MaxLength"
+                               aria-describedby="reset-password-hint" />
+                        <div id="reset-password-hint" class="form-text">At least @ResetMinLength characters.</div>
+                    </div>
+                    <div>
+                        <label for="reset-confirm" class="admin-label">Repeat the new password</label>
+                        <input id="reset-confirm" type="password" class="form-control admin-input"
+                               @bind="resetConfirm" autocomplete="new-password" maxlength="@PasswordRules.MaxLength" />
+                    </div>
+                </fieldset>
+            </div>
+            <div class="admin-inline admin-form-footer">
+                <div class="admin-inline admin-form-actions">
+                    <button type="button" class="btn btn-ui" disabled="@saving" @onclick="CancelReset">Cancel</button>
+                    <button type="submit" class="btn btn-ui btn-ui-primary" disabled="@saving">
+                        @(saving ? "Saving..." : "Set password")
                     </button>
                 </div>
             </div>
@@ -134,6 +168,7 @@
                                         <button type="button" class="btn btn-ui btn-sm" disabled="@saving" @onclick="() => StartEdit(row)">Edit</button>
                                         @if (!isSelf)
                                         {
+                                            <button type="button" class="btn btn-ui btn-sm" disabled="@saving" @onclick="() => StartReset(row)">Set password</button>
                                             <button type="button" class="btn btn-ui @(row.IsActive ? "btn-ui-danger" : null) btn-sm"
                                                     @onclick="() => confirmToggleId = row.Id">
                                                 @(row.IsActive ? "Deactivate" : "Reactivate")
@@ -185,6 +220,13 @@
     private ElementReference userNameInput;
     private bool focusEditor;
 
+    private UserRow? resetRow;
+    private string resetPassword = "", resetConfirm = "";
+    private ElementReference resetPasswordInput;
+    private bool focusReset;
+
+    private int ResetMinLength => resetRow?.Role == "Admin" ? PasswordRules.AdminMinLength : PasswordRules.MinLength;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (focusEditor)
@@ -192,6 +234,57 @@
             focusEditor = false;
             await userNameInput.FocusAsync();
         }
+        if (focusReset)
+        {
+            focusReset = false;
+            await resetPasswordInput.FocusAsync();
+        }
+    }
+
+    private void StartReset(UserRow row)
+    {
+        ResetForm();
+        resetRow = row;
+        resetPassword = resetConfirm = "";
+        error = null;
+        info = null;
+        focusReset = true;
+    }
+
+    private void CancelReset()
+    {
+        resetRow = null;
+        resetPassword = resetConfirm = "";
+        error = null;
+    }
+
+    private async Task ResetPasswordAsync()
+    {
+        if (saving || resetRow is not { } row) return;
+
+        info = null;
+        var refusal = PasswordRules.Validate(resetPassword, row.Role == "Admin")
+            ?? (resetPassword != resetConfirm ? "The two passwords do not match." : null);
+        if (refusal is not null)
+        {
+            error = new ApiError(refusal, new Dictionary<string, string[]>());
+            return;
+        }
+
+        saving = true;
+        error = null;
+        var result = await Api.SendAsync(HttpMethod.Post, $"api/users/{row.Id}/password",
+            new { newPassword = resetPassword });
+        saving = false;
+
+        if (!result.Ok)
+        {
+            error = result.Error;
+            return;
+        }
+
+        info = $"A new password was set for \"{row.Name}\".";
+        CancelReset();
     }
 
     protected override async Task OnInitializedAsync()
@@ -289,6 +382,7 @@
 
     private void StartEdit(UserRow row)
     {
+        resetRow = null;
         editingId = row.Id;
         error = null;
         info = null;

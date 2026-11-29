@@ -8,7 +8,7 @@ namespace Pakar.Api.Data;
 
 internal static class ParkingSeed
 {
-    private const int SlotsPerZone = 10;
+    internal const int SlotsPerZone = 10;
 
     // Keep the Azure branch's existing names, numbering and department pins. Slot offsets are approximate.
     private static readonly (string Name, string Description, string SpotPrefix, string CameraName, double Latitude, double Longitude)[] Zones =
@@ -29,6 +29,8 @@ internal static class ParkingSeed
         "Building I Parking (Faculty Office)",
         "Building E West Parking (Geological Engineering)"
     ];
+
+    internal static string? DemoSpotPrefix(string zoneName) => Zones.FirstOrDefault(zone => zone.Name == zoneName).SpotPrefix;
 
     public static async Task ApplyAsync(AppDbContext context, IConfiguration config, ILogger logger)
     {

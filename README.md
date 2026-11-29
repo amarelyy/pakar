@@ -35,13 +35,15 @@ Current progress, status and open work: [docs/current-progress](docs/current-pro
 
 ## Run it locally
 
+Install the .NET 10 SDK and start Docker Desktop. From the repository root in PowerShell, run:
+
 ```powershell
-./scripts/dev-local.ps1    # postgres container, API on :5249, web app on :5184
+./scripts/dev-local.ps1
 ```
 
-First time only: create `infra/.env` from `infra/.env.example`, then set the API's user-secrets (next section).
-To use the browser detection, put `best.onnx` in `src/Pakar.Web/wwwroot/models/` and demo videos in `src/Pakar.Web/wwwroot/videos/`
-(both are git-ignored). Tests: `dotnet test` and `node tests/js/ai-feeder.test.mjs`.
+Open **http://localhost:5184** when the web app starts. The script creates the local PostgreSQL settings on first run and starts the API on port 5249. A new database is seeded with four zones and ten spots each. In the local demo, counts change every 12 seconds and the map labels them **Demo data**. The guest map works without an account or a model download.
+
+Use `./scripts/dev-local.ps1 -LiveOnly` with your own API secrets to display only AI readings. Add `-NoDocker` to use an existing PostgreSQL server and your own API settings. To run browser detection, configure an admin account, put `best.onnx` in `src/Pakar.Web/wwwroot/models/`, copy the [demo videos](docs/ai/four-zone-10-rois/videos) to `src/Pakar.Web/wwwroot/videos/`, and [import their ROI coordinates](docs/ai/four-zone-10-rois/README.md). Tests can be run with `dotnet test` and `node tests/js/ai-feeder.test.mjs`.
 
 ### With Docker, as on the server
 

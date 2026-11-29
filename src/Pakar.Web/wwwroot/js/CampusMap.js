@@ -80,7 +80,7 @@ window.campusMap = (() => {
         const name = document.createElement('small');
         count.textContent = zone.waitingForSource ? '—' : zone.availableSpots;
         description.textContent = zone.waitingForSource ? '' : ' free';
-        const note = zone.waitingForSource ? ' · waiting for first update'
+        const note = zone.isDemo ? ' · demo data' : zone.waitingForSource ? ' · waiting for first update'
             : zone.stale ? ' · stale data'
             : zone.unknownSpots > 0 ? ' · ' + zone.unknownSpots + ' with unknown status' : '';
         const prefix = zone.spots[0]?.name.split('-')[0];

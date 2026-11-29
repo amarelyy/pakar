@@ -101,8 +101,16 @@ builder.Services.AddHttpClient<InferenceClient>(client =>
 });
 
 builder.Services.AddSingleton<ParkingStateStore>();
-builder.Services.AddSingleton<IParkingObservations>(
-    sp => sp.GetRequiredService<ParkingStateStore>());
+var enableParkingDemo = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("ParkingDemo:Enabled");
+if (enableParkingDemo)
+{
+    builder.Services.AddSingleton<DemoParkingObservations>();
+    builder.Services.AddSingleton<IParkingObservations>(sp => sp.GetRequiredService<DemoParkingObservations>());
+}
+else
+{
+    builder.Services.AddSingleton<IParkingObservations>(sp => sp.GetRequiredService<ParkingStateStore>());
+}
 builder.Services.AddHostedService<CameraWatchdog>();
 
 builder.Services.AddCors(o => o.AddPolicy("frontend", p => p
@@ -114,6 +122,11 @@ var app = builder.Build();
 
 await DbSeeder.SeedAsync(app);
 app.Services.GetRequiredService<ParkingStateStore>().PreloadOverrides();
+if (enableParkingDemo)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await app.Services.GetRequiredService<DemoParkingObservations>().LoadAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+}
 
 if (app.Environment.IsDevelopment())
 {

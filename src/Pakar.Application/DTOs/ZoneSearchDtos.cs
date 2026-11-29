@@ -25,7 +25,8 @@ public sealed record ZoneSummaryDto(
     double? Longitude,
     double? DistanceMeters,
     bool IsOverridden = false,
-    int UnknownSpots = 0);
+    int UnknownSpots = 0,
+    bool IsDemo = false);
 
 /// <summary>
 /// FR 4: the nearest zone with free spots. Alternative is null when no other zone has space.

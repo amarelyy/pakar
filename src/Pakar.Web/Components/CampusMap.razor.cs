@@ -233,7 +233,7 @@ public partial class CampusMap : IAsyncDisposable
         {
             var zones = results.Select(result => result.Zone).Select(zone => new
             {
-                zone.Id, zone.Name, zone.Status, zone.AvailableSpots, zone.UnknownSpots, zone.Spots, zone.MapArea,
+                zone.Id, zone.Name, zone.Status, zone.AvailableSpots, zone.UnknownSpots, zone.Spots, zone.MapArea, zone.IsDemo,
                 WaitingForSource = state.IsWaitingForSource(zone),
                 Stale = state.IsStale(zone, now)
             }).ToArray();

@@ -6,6 +6,10 @@
             <p class="eyebrow">FACULTY OF ENGINEERING · UNIVERSITAS GADJAH MADA</p>
             <h1>Find parking</h1>
             <p class="muted">Check which parking zones have free spaces.</p>
+            @if (state.Zones.Any(zone => zone.IsDemo))
+            {
+                <p class="muted parking-demo-note">Local demo · zones marked Demo data show simulated availability.</p>
+            }
         </div>
         <span class="connection-label @(!loading && error is null ? "online" : "offline")" role="status">
             <span aria-hidden="true">●</span>
@@ -106,6 +110,10 @@
                             <span class="fill-track" aria-hidden="true"><span class="@zone.Status" style="width:@Fill(zone)%"></span></span>
                         }
                         <span class="zone-meta">
+                            @if (zone.IsDemo)
+                            {
+                                <span class="muted">Demo data</span>
+                            }
                             @if (result.DistanceMeters is { } distance)
                             {
                                 <span title="Straight-line distance">@($"{distance:0} m from {appliedSearch.Building!.Code}")</span>
@@ -173,6 +181,10 @@
                     {
                         <p class="muted">Status set by an admin.</p>
                     }
+                    @if (selected.IsDemo)
+                    {
+                        <p class="muted">Demo data · simulated availability.</p>
+                    }
                     @if (waitingForSource)
                     {
                         <p class="stale">Waiting for the first update from the video source.</p>
@@ -208,6 +220,10 @@
                                         <span>
                                             <strong>@other.Name</strong>
                                             <span class="cell-sub">@other.AvailableSpots free@(other.DistanceMeters is { } distance ? $" · {distance:0} m from this zone" : "")</span>
+                                            @if (other.IsDemo)
+                                            {
+                                                <span class="cell-sub">Demo data</span>
+                                            }
                                         </span>
                                         <span aria-hidden="true">→</span>
                                     </button>

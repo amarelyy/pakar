@@ -24,6 +24,11 @@
     margin-bottom:0
 }
 
+.parking-demo-note {
+    margin-top:6px;
+    font-size:12px
+}
+
 .connection-label {
     display:inline-flex;
     align-items:center;

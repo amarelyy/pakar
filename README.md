@@ -24,7 +24,7 @@ Browser --HTTPS--> Virtual machine (Ubuntu, Docker Compose)
 
 | Part | Technology | Where it runs |
 | --- | --- | --- |
-| Web app (`src/Pakar.Web`) | Blazor WebAssembly served by Caddy; the map polls the API every 4 seconds | `web` container |
+| Web app (`src/Pakar.Web`) | Blazor WebAssembly served by Caddy; the map polls the API every 2 seconds | `web` container |
 | API (`src/Pakar.Api`) | ASP.NET Core .NET 10 | `api` container, one process (live state is in memory) |
 | Slot detection (`src/Pakar.AiInference`) | ONNX model + `Pakar.Vision` rules on recorded video | `ai` container; the browser feeder (`/admin/feeder`) is the fallback |
 | Database | PostgreSQL | Neon; separate branches for production and rehearsal |

@@ -7,10 +7,10 @@ Open work is in [TODO.md](TODO.md); older checks are in [the archive](../archive
 | Area | State |
 | --- | --- |
 | Target | Web, API and AI on one Azure virtual machine with Docker Compose, database on Neon. Not deployed yet |
-| Build and tests | Build succeeds; 120 API, 32 AI and 11 web tests and the JavaScript test pass |
+| Build and tests | Build succeeds; 122 API, 32 AI and 14 web tests and the JavaScript test pass |
 | CI and images | `ci` and `images` workflows pass on GitHub; images are public |
 | Rehearsal | The deployment steps passed on test setups before the real machine (below) |
-| Web | Responsive boxed map with polling, zone search, alternatives and reporting. Admin pages include zones, cameras, users, reports, polygons, the feeder and the recording monitor |
+| Web | Responsive boxed map with 2-second polling, a toast after report submission, zone search, alternatives and reporting. Admin pages include zones, cameras, users, reports, polygons, the feeder and the recording monitor |
 | AI | Slot model (YOLOv8n, `empty` and `occupied`) runs in the worker container; accuracy not measured |
 | Videos | No parking video yet, so no zone shows live data |
 | Database | Production holds the four faculty zones and one active administrator |
@@ -20,7 +20,7 @@ Functional requirements:
 | State | Requirements |
 | --- | --- |
 | Implemented for local verification | FR 2 to 9 and FR 12 to 17 |
-| Partly | FR 1 (about 8 to 10 s instead of 5), FR 10 and 11 (technical test only) |
+| Partly | FR 1 (about 6 to 8 s instead of 5; the map now polls every 2 s, the AI samples at 0.5 frames per second), FR 10 and 11 (technical test only) |
 | Not built (product goals) | Prediction, usage charts, full-capacity alerts, saved zones |
 
 ## Deployment rehearsal, 2026-11-28

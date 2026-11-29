@@ -141,7 +141,7 @@ client address, password change 5 per minute for each account (`RateLimits:Login
 
 ## 7. Realtime (SignalR)
 
-Since 2026-11-28 the web app does not connect to these hubs: the map polls `GET /api/parking/zones` every 4 seconds. The
+Since 2026-11-28 the web app does not connect to these hubs: the map polls `GET /api/parking/zones` every 2 seconds. The
 hubs stay available in the API.
 
 | Hub | Auth | Purpose |

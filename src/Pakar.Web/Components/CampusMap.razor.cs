@@ -56,7 +56,7 @@ public partial class CampusMap : IAsyncDisposable
             await RefreshAsync();
             if (!disposed)
             {
-                timer = new PeriodicTimer(TimeSpan.FromSeconds(4));
+                timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
                 refreshLoop = RefreshWhileOpenAsync(timer, lifetime.Token);
             }
         }

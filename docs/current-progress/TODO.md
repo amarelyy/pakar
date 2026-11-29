@@ -24,12 +24,12 @@ The web app, the API and the AI all run on the Azure virtual machine; the databa
 - [ ] Confirm the model: the file is YOLOv8n, the project documents say YOLO26n
 - [ ] Measure the accuracy (precision and recall) on labelled frames
 - [ ] Measure again on the virtual machine (2 vCPU)
-- [ ] Update within 5 seconds (FR 1): today about 8 to 10 seconds (0.5 frames per second plus the 4 second map refresh).
+- [ ] Update within 5 seconds (FR 1): about 6 to 8 seconds since the map refresh dropped from 4 to 2 seconds on 2026-11-29; the rest is the 0.5 frames per second sampling.
       Check whether the video reader's seek for every sample is the main cost
 
 ### Web verification on the Azure VM
 
-Search, alternatives, report submission and report status are restored in the responsive map. The zone boxes remain, and the browser polls every four seconds.
+Search, alternatives, report submission and report status are restored in the responsive map. The zone boxes remain, and the browser polls every two seconds. A toast confirms a submitted report (FR 6).
 
 - [ ] Time the search and alternate-zone response with the actual Azure VM and Neon database.
 - [ ] Verify the report submission, status, and admin decision on the VM.

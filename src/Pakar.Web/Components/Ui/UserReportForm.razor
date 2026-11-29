@@ -1,6 +1,16 @@
 @using Pakar.Application.DTOs
 @inject UserSession Session
 @inject AuthenticatedApiClient Api
+@implements IDisposable
+
+@if (toastVisible)
+{
+    <div class="toast-popup" role="status" aria-live="polite">
+        <span class="toast-icon" aria-hidden="true">✓</span>
+        <span>Report sent. An admin will review it.</span>
+        <button type="button" class="toast-close" aria-label="Close notification" @onclick="HideToast">×</button>
+    </div>
+}
 
 <div class="report-entry">
     @if (submitted is not null)
@@ -81,6 +91,36 @@
 
     private void Close() => open = false;
 
+    private bool toastVisible;
+    private CancellationTokenSource? toastTimer;
+
+    private async Task ShowToastAsync()
+    {
+        toastTimer?.Cancel();
+        toastTimer?.Dispose();
+        var timer = toastTimer = new CancellationTokenSource();
+        toastVisible = true;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), timer.Token);
+            toastVisible = false;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void HideToast()
+    {
+        toastTimer?.Cancel();
+        toastVisible = false;
+    }
+
+    public void Dispose()
+    {
+        toastTimer?.Cancel();
+        toastTimer?.Dispose();
+    }
+
     private async Task SubmitAsync()
     {
         if (submitting)
@@ -106,7 +146,10 @@
             var result = await Api.SendAsync<ReportSubmissionDto>(
                 HttpMethod.Post, "api/reports", new SubmitReportRequest(id, text));
             if (result.Value is { } report)
+            {
                 submitted = report;
+                _ = ShowToastAsync();
+            }
             else
             {
                 var failure = result.Error!;

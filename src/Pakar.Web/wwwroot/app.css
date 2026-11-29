@@ -272,3 +272,52 @@ body {
         min-height: 2.375rem;
     }
 }
+
+.toast-popup {
+    position: fixed;
+    left: 50%;
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    padding: .75rem 1rem;
+    border-radius: .75rem;
+    background: var(--ink);
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(20, 24, 31, .25);
+    font-weight: 600;
+    animation: toast-in .2s ease-out;
+}
+
+.toast-icon {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: var(--ok);
+    font-size: .85rem;
+}
+
+.toast-close {
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 1.25rem;
+    line-height: 1;
+    opacity: .7;
+}
+
+.toast-close:hover { opacity: 1; }
+
+@keyframes toast-in {
+    from { opacity: 0; transform: translate(-50%, .5rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast-popup { animation: none; }
+}

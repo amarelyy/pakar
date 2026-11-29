@@ -77,7 +77,7 @@ VERCEL VERSION (before)                      AZURE VERSION (branch azure)
 | Tests | Run by hand | Run automatically on GitHub |
 | Restart after a reboot | Started by hand | Containers start by themselves |
 | Availability | Only while the team computer and tunnel are on | While the virtual machine is on |
-| Map refresh | Every 4 seconds | Every 4 seconds (unchanged) |
+| Map refresh | Every 4 seconds | Every 2 seconds |
 | Database | Neon PostgreSQL | Neon PostgreSQL (unchanged) |
 
 The Azure branch includes zone search, alternate-zone suggestions, report submission and report status. Verification on the Azure VM is tracked in [TODO.md](TODO.md).

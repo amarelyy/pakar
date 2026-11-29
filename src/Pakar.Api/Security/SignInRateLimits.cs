@@ -31,7 +31,10 @@ public static class SignInRateLimits
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             // Plain text, so the web app shows the sentence as it is.
             options.OnRejected = async (rejected, ct) =>
+            {
+                rejected.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
                 await rejected.HttpContext.Response.WriteAsync(RejectedMessage, ct);
+            };
         });
     }
 

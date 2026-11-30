@@ -178,6 +178,7 @@ app.MapRoiEndpoints();
 app.MapFeederEndpoints();
 app.MapZoneOverrideEndpoints();
 app.MapHistoryEndpoints();
+app.MapPredictionEndpoints();
 app.MapReferenceFrameEndpoints();
 app.MapReportEndpoints();
 app.MapUserEndpoints();

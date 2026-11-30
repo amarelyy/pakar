@@ -1,0 +1,59 @@
+.peak-hours {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.peak-note {
+    margin: 0;
+    font-size: 0.875rem;
+    opacity: 0.75;
+}
+
+.peak-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin: 0;
+}
+
+.peak-summary dd {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.peak-chart {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 2px;
+}
+
+.peak-column {
+    display: grid;
+    gap: 0.25rem;
+    justify-items: center;
+    font-size: 0.7rem;
+}
+
+.peak-column span {
+    min-height: 1rem;
+}
+
+.peak-track {
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    height: 10rem;
+    border-bottom: 1px solid currentColor;
+}
+
+.peak-bar {
+    width: 100%;
+    background: #f4a58f;
+    border-radius: 2px 2px 0 0;
+}
+
+.peak-bar.busy {
+    background: #d9480f;
+}

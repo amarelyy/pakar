@@ -18,6 +18,10 @@ Replace every `<...>`. Commands run on your computer (PowerShell, repository roo
 - `artifacts/vm-assets/models/best.onnx` and the videos in `artifacts/vm-assets/videos/`. The video file names must
   match the names set on the admin Cameras page. The API and worker read the same video directory. Admins can
   open `/admin/video-monitor` to switch between the recordings.
+- Optional, for predicted busy hours on the analytics page: `occupancy-svr.onnx` and `occupancy-svr.json` in
+  `artifacts/vm-assets/models/`. Train them with `python dl/scripts/train_occupancy_svr.py --api https://<address>`
+  (packages in `dl/requirements-occupancy.txt`) and copy both files from `artifacts/occupancy/`. The model belongs to
+  the zones of that database.
 - Only to load the four demo clips into a database: Python 3.11 or newer with `pip install opencv-python-headless`.
 
 ## Database and videos

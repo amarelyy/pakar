@@ -1,0 +1,133 @@
+@using System.Globalization
+@using Pakar.Application.DTOs
+@inject AuthenticatedApiClient Api
+
+<section class="admin-panel admin-form-body peak-hours" aria-labelledby="peak-hours-title">
+    <header>
+        <h2 id="peak-hours-title" class="admin-section-title">Predicted busy hours</h2>
+        <p class="peak-note">
+            Estimate of a prototype model (SVR) trained on stored history, which currently includes simulated data.
+        </p>
+    </header>
+
+    <div>
+        <label class="admin-label" for="peak-day">Day</label>
+        <select id="peak-day" class="form-select admin-input" @bind="day" @bind:after="LoadAsync" disabled="@loading">
+            <option value="weekday">Monday to Friday</option>
+            <option value="saturday">Saturday</option>
+            <option value="sunday">Sunday</option>
+        </select>
+    </div>
+
+    @if (loading)
+    {
+        <p role="status">Loading prediction…</p>
+    }
+    else if (error is not null)
+    {
+        <p class="notice danger" role="alert">@error</p>
+    }
+    else if (prediction is { } result)
+    {
+        <dl class="peak-summary">
+            <div><dt>Busiest hour</dt><dd>@Hour(result.PeakHour) WIB</dd></div>
+            <div><dt>Predicted occupancy then</dt><dd>@Percent(result.PeakRate)</dd></div>
+            <div><dt>Busy hours (@Percent(BusyRate) or more)</dt><dd>@BusyHours(result.HourlyRates)</dd></div>
+        </dl>
+
+        <div class="peak-chart" aria-hidden="true">
+            @for (var hour = 0; hour < result.HourlyRates.Count; hour++)
+            {
+                var rate = result.HourlyRates[hour];
+                <div class="peak-column">
+                    <div class="peak-track">
+                        <div class="peak-bar @(rate >= BusyRate ? "busy" : null)" style="@Height(rate)"
+                             title="@($"{Hour(hour)} WIB · {Percent(rate)}")"></div>
+                    </div>
+                    <span>@(hour % 3 == 0 ? hour.ToString("00") : "")</span>
+                </div>
+            }
+        </div>
+
+        <details>
+            <summary>View predicted values</summary>
+            <div class="admin-table-region" tabindex="0" role="region" aria-label="Predicted occupancy by hour">
+                <table class="table admin-table">
+                    <thead><tr><th scope="col">Hour (WIB)</th><th scope="col">Predicted occupancy</th></tr></thead>
+                    <tbody>
+                        @for (var hour = 0; hour < result.HourlyRates.Count; hour++)
+                        {
+                            <tr><th scope="row">@Hour(hour)</th><td>@Percent(result.HourlyRates[hour])</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    }
+</section>
+
+@code {
+    private const double BusyRate = 0.7;
+
+    [Parameter, EditorRequired]
+    public Guid ZoneId { get; set; }
+
+    private string day = TodayType();
+    private Guid loadedZoneId;
+    private bool loading;
+    private string? error;
+    private OccupancyPredictionDto? prediction;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ZoneId != Guid.Empty && ZoneId != loadedZoneId)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var zone = loadedZoneId = ZoneId;
+        var requestedDay = day;
+        loading = true;
+        error = null;
+        var result = await Api.GetAsync<OccupancyPredictionDto>($"api/predictions/zones/{zone}?day={requestedDay}");
+
+        // A newer request wins over a late answer.
+        if (zone != loadedZoneId || requestedDay != day)
+            return;
+        prediction = result.Value;
+        error = result.Error?.Message;
+        loading = false;
+    }
+
+    private static string TodayType() => DateTime.UtcNow.AddHours(7).DayOfWeek switch
+    {
+        DayOfWeek.Saturday => "saturday",
+        DayOfWeek.Sunday => "sunday",
+        _ => "weekday"
+    };
+
+    private static string Hour(int hour) => $"{hour:00}:00";
+
+    private static string Percent(double rate) => rate.ToString("P0", CultureInfo.InvariantCulture);
+
+    private static string Height(double rate) =>
+        "height: " + (rate * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    // Consecutive busy hours are shown as one range, for example 09:00–15:00.
+    private static string BusyHours(IReadOnlyList<double> rates)
+    {
+        var ranges = new List<string>();
+        for (var hour = 0; hour < rates.Count; hour++)
+        {
+            if (rates[hour] < BusyRate)
+                continue;
+            var start = hour;
+            while (hour + 1 < rates.Count && rates[hour + 1] >= BusyRate)
+                hour++;
+            ranges.Add($"{Hour(start)}–{Hour(hour + 1)}");
+        }
+
+        return ranges.Count == 0 ? "None" : string.Join(", ", ranges);
+    }
+}

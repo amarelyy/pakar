@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Pakar.Application.Interfaces;
+using Pakar.Infrastructure.Prediction;
 using Pakar.Infrastructure.Services;
 
 namespace Pakar.Infrastructure;
@@ -18,6 +19,8 @@ public static class DependencyInjection
         services.AddScoped<IRoiService, RoiService>();
         services.AddScoped<IZoneOverrideService, ZoneOverrideService>();
         services.AddScoped<IDetectionHistoryService, DetectionHistoryService>();
+        services.AddSingleton<OccupancyModel>();
+        services.AddScoped<IOccupancyPredictionService, OccupancyPredictionService>();
         return services;
     }
 }

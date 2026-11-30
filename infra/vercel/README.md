@@ -55,7 +55,7 @@ Keep admin recordings on the API and worker host. The video monitor also accepts
 
 1. Open the site and log in as an admin.
 2. Draw the slot polygons on `/admin/polygons` (once per source).
-3. Open `/admin/video-monitor`, press **Maximize** on the source, turn on **Send results to the API** and press **Play**.
+3. Open `/admin/video-monitor`, press **Maximize** on the source, turn on **Send results to the API** and press **Play AI**.
    Keep the tab open and visible; browsers slow down hidden tabs.
 
 ## 4. Open the API with a tunnel (when the API runs on your laptop)
@@ -74,7 +74,7 @@ For a fixed address, use a named tunnel with your own domain. The laptop and the
 
 On `/admin/video-monitor`, after **Maximize**, the admin can pick a video file from their computer. The browser plays and analyses it locally;
 nothing is uploaded. The slot polygons still come from the selected source, so use a video with the same camera view.
-This is the "upload then process" flow: choose the file, press Play.
+This is the "upload then process" flow: choose the file, press Play AI.
 
 ## Local four-zone demo
 

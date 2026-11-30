@@ -184,6 +184,35 @@
     min-width: 5.5rem;
 }
 
+.monitor-control-group {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    padding-right: .625rem;
+    border-right: 1px solid #2a3643;
+}
+
+.monitor-control-label {
+    color: #8fa0b2;
+    font-size: .6875rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.monitor-control.ai-on {
+    --bs-btn-color: #0b2a1d;
+    --bs-btn-bg: #3ddc97;
+    --bs-btn-border-color: #3ddc97;
+    --bs-btn-hover-color: #0b2a1d;
+    --bs-btn-hover-bg: #5ae6a9;
+    --bs-btn-hover-border-color: #5ae6a9;
+    --bs-btn-active-color: #0b2a1d;
+    --bs-btn-active-bg: #2fc283;
+    --bs-btn-active-border-color: #2fc283;
+    min-width: 5.5rem;
+}
+
 .monitor-ai {
     flex: 1 1 12rem;
     color: #bac8d7;

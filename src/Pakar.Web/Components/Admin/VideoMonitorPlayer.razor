@@ -72,24 +72,44 @@
     </div>
 
     <div class="monitor-controls">
-        <button type="button" class="btn btn-sm monitor-control primary" disabled="@(!ready || busy)" @onclick="TogglePlayAsync"
-                aria-label="@((playing ? "Pause " : "Play ") + Source.ZoneName)">
-            @if (playing)
-            {
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
-                <span>Pause</span>
-            }
-            else
-            {
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
-                <span>Play</span>
-            }
-        </button>
-        <button type="button" class="btn btn-sm monitor-control" disabled="@(!ready || busy || stopped)" @onclick="StopAsync"
-                aria-label="@("Stop " + Source.ZoneName)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
-            <span>Stop</span>
-        </button>
+        <div class="monitor-control-group" role="group" aria-label="@("Video of " + Source.ZoneName)">
+            <span class="monitor-control-label">Video</span>
+            <button type="button" class="btn btn-sm monitor-control" disabled="@(!ready || busy)" @onclick="ToggleVideoAsync"
+                    aria-label="@((playing ? "Pause video of " : "Play video of ") + Source.ZoneName)">
+                @if (playing)
+                {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+                    <span>Pause</span>
+                }
+                else
+                {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
+                    <span>Play</span>
+                }
+            </button>
+            <button type="button" class="btn btn-sm monitor-control" disabled="@(!ready || busy || stopped)" @onclick="StopVideoAsync"
+                    aria-label="@("Stop video of " + Source.ZoneName)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
+                <span>Stop</span>
+            </button>
+        </div>
+        <div class="monitor-control-group" role="group" aria-label="@("AI detection on " + Source.ZoneName)">
+            <span class="monitor-control-label">AI</span>
+            <button type="button" class="btn btn-sm monitor-control @(aiOn ? "ai-on" : "primary")" disabled="@(!ready || busy)"
+                    @onclick="ToggleAiAsync" aria-pressed="@(aiOn ? "true" : "false")"
+                    aria-label="@((aiOn ? "Stop AI detection on " : "Start AI detection on ") + Source.ZoneName)">
+                @if (aiOn)
+                {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
+                    <span>Stop AI</span>
+                }
+                else
+                {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
+                    <span>Play AI</span>
+                }
+            </button>
+        </div>
         <span class="monitor-ai" role="status">@AiStatus</span>
     </div>
 
@@ -156,7 +176,7 @@
     private string headingId => $"monitor-title-{playerKey}";
     private ElementReference tile, video, localInput;
     private IJSObjectReference? module;
-    private bool ready, disposed, fullscreenFailed, playing, busy, stopped = true;
+    private bool ready, disposed, fullscreenFailed, playing, aiOn, busy, stopped = true;
     private string? error, aiError;
     private int frameWidth, frameHeight;
 
@@ -170,9 +190,9 @@
     private string? lastSentText, localName;
     private long localSize;
 
-    private string AiStatus => aiError ?? (playing
+    private string AiStatus => aiError ?? (aiOn
         ? Detector.Provider is null ? "Starting AI detection…" : Summary()
-        : stopped ? "Press Play to watch the AI detect parking spaces." : "Paused.");
+        : "Press Play AI to detect parking spaces.");
 
     private string Summary() => Slots is null || frames == 0
         ? $"AI detection on · {boxes.Count} boxes"
@@ -236,7 +256,10 @@
             return;
 
         if (response == 200 && error is null)
+        {
             await ShowAsync();
+            await PlayVideoAsync();
+        }
         else if (response != 200)
             error = response switch
             {
@@ -254,48 +277,71 @@
         ready = error is null;
     }
 
-    private async Task TogglePlayAsync()
+    // ---- Video playback (independent of the AI) ----
+
+    private async Task ToggleVideoAsync()
     {
         if (playing)
-            await PauseAsync();
+            await PauseVideoAsync();
         else
-            await PlayAsync();
+            await PlayVideoAsync();
     }
 
-    private async Task PlayAsync()
+    private async Task PlayVideoAsync()
     {
-        if (module is null || !ready)
+        if (module is null || !ready || disposed)
+            return;
+
+        // Muted videos may autoplay; if the browser still refuses, the Play button stays available.
+        playing = await module.InvokeAsync<bool>("play", video);
+        if (playing)
+            stopped = false;
+    }
+
+    private async Task PauseVideoAsync()
+    {
+        if (module is not null)
+            await module.InvokeVoidAsync("pause", video);
+        playing = false;
+    }
+
+    private async Task StopVideoAsync()
+    {
+        if (module is not null)
+            await module.InvokeVoidAsync("stop", video);
+        playing = false;
+        stopped = true;
+    }
+
+    // ---- AI detection (runs on whatever frame the video shows) ----
+
+    private async Task ToggleAiAsync()
+    {
+        if (aiOn)
+            await StopAiAsync();
+        else
+            await StartAiAsync();
+    }
+
+    private async Task StartAiAsync()
+    {
+        if (!ready || loop is not null)
             return;
 
         busy = true;
+        aiOn = true;
+        aiError = null;
+        StateHasChanged();
         try
         {
-            if (!await module.InvokeAsync<bool>("play", video))
-            {
-                aiError = "The browser blocked playback. Press Play again.";
-                return;
-            }
-
-            playing = true;
-            stopped = false;
-            aiError = null;
-            StateHasChanged();
-
-            try
-            {
-                await Detector.LoadAsync();
-            }
-            catch (JSException)
-            {
-                aiError = "AI detection is off: the model file could not be loaded.";
-                return;
-            }
-
-            if (playing && loop is null)
-            {
-                loopStop = new CancellationTokenSource();
-                loop = RunAsync(loopStop.Token);
-            }
+            await Detector.LoadAsync();
+            loopStop = new CancellationTokenSource();
+            loop = RunAsync(loopStop.Token);
+        }
+        catch (JSException)
+        {
+            aiOn = false;
+            aiError = "AI detection is unavailable: the model file could not be loaded.";
         }
         finally
         {
@@ -303,22 +349,10 @@
         }
     }
 
-    private async Task PauseAsync()
+    private async Task StopAiAsync()
     {
         await EndLoopAsync();
-        if (module is not null)
-            await module.InvokeVoidAsync("pause", video);
-        playing = false;
-    }
-
-    private async Task StopAsync()
-    {
-        await EndLoopAsync();
-        if (module is not null)
-            await module.InvokeVoidAsync("stop", video);
-        playing = false;
-        stopped = true;
-        aiError = null;
+        aiOn = false;
         boxes = [];
         slotStatus = [];
         occupied = available = undecided = 0;
@@ -425,7 +459,10 @@
             aiError = ex is HttpRequestException
                 ? "Results could not be sent: " + ex.Message
                 : "AI detection stopped: " + ex.Message;
-            sendResults = sending = false;
+            sendResults = sending = aiOn = false;
+            loop = null;
+            loopStop?.Dispose();
+            loopStop = null;
             StateHasChanged();
         }
     }
@@ -437,19 +474,21 @@
         if (module is null)
             return;
 
-        await StopAsync();
         var picked = await module.InvokeAsync<LocalVideo?>("useLocalFile", playerKey, video, localInput);
         if (picked is null)
             return;
 
+        await StopAiAsync();
         (localName, localSize) = (picked.Name, picked.Size);
         error = null;
         await ShowAsync();
+        await PlayVideoAsync();
     }
 
     private async Task UseServerRecordingAsync()
     {
-        await StopAsync();
+        await StopAiAsync();
+        playing = false;
         localName = null;
         localSize = 0;
         await LoadServerRecordingAsync();
@@ -467,9 +506,10 @@
             return;
 
         ready = false;
-        playing = false;
+        playing = aiOn = false;
         error = "This browser could not play the recording.";
         loopStop?.Cancel();
+        loop = null;
     }
 
     private static string FormatSize(long bytes) =>

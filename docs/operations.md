@@ -35,7 +35,7 @@ Browser --HTTPS--> Azure virtual machine (Ubuntu, Docker Compose)
 | `/login`, `/register` | Everyone | Accounts |
 | `/reports` | Signed-in user | Own reports |
 | `/admin` | Admin | Zones, cameras, users, reports, slot polygons |
-| `/admin/video-monitor` | Admin | All recordings; Play runs detection with boxes in the browser, Maximize can send the results |
+| `/admin/video-monitor` | Admin | All recordings, playing on their own; Play AI runs detection with boxes in the browser, Maximize can send the results |
 | `/admin/analytics` | Admin | Occupancy history and the busy-hours panel (times in WIB) |
 
 The administrator's email and password are the `Admin__Email` and `Admin__Password` lines of
@@ -117,7 +117,7 @@ $address = "pakar-iup-dua.indonesiacentral.cloudapp.azure.com"
 ### Detection in the browser
 
 An alternative that uses the computer of the administrator instead of the machine: open `/admin/video-monitor`, press
-**Maximize** on a source, turn on **Send results to the API** and press **Play**. Keep the tab open and visible. It writes
+**Maximize** on a source, turn on **Send results to the API** and press **Play AI**. Keep the tab open and visible. It writes
 to the same database.
 
 ## Presentation checklist

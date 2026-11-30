@@ -29,7 +29,7 @@ public sealed record ZoneSummaryDto(
     bool IsDemo = false);
 
 /// <summary>
-/// FR 4: the nearest zone with free spots. Alternative is null when no other zone has space.
+/// FR 4: the next zone with free spots in the recommendation order, if one exists.
 /// IsFull tells the client whether a suggestion is needed for the requested zone.
 /// </summary>
 public sealed record AlternateZoneDto(

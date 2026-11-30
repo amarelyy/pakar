@@ -54,7 +54,7 @@ GET {{host}}/api/parking/zones/search?q=building&status=available&minAvailable=1
 ### FR 2: invalid filter returns 400 problem details
 GET {{host}}/api/parking/zones/search?status=busy
 
-### FR 4: nearest zone with free spots, measured from the zone itself (guest)
+### FR 4: next zone with free spaces in the recommendation order (guest)
 GET {{host}}/api/parking/zones/{{zoneId}}/alternate
 
 ### FR 4: same, measured from the user's position

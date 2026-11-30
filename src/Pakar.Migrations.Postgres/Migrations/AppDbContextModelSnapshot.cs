@@ -246,6 +246,9 @@ namespace Pakar.Migrations.Postgres.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int?>("RecommendationPriority")
+                        .HasColumnType("integer");
+
                     b.Property<string>("StatusOverride")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");

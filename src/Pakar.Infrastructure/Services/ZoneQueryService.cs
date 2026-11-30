@@ -148,7 +148,7 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
         if (!TryReadPoint(lat, lng, out var overridePoint, out var pointError))
             return OperationResult<AlternateZoneDto>.Invalid(nameof(lat), pointError!);
 
-        var zones = await LoadSummariesAsync(db.Zones.AsNoTracking(), ct);
+        var zones = await LoadSummariesAsync(db.Zones.AsNoTracking().OrderByRecommendationPriority(), ct);
         var source = zones.FirstOrDefault(z => z.Id == zoneId);
         if (source is null)
             return OperationResult<AlternateZoneDto>.NotFound("Zone not found.");
@@ -156,20 +156,16 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
         // Measure from the caller's position when given, otherwise from the requested zone.
         var origin = overridePoint ?? CenterOf(source);
 
-        var alternative = zones
-            .Where(z => z.Id != zoneId && OffersSpots(z))
-            .Select(z => WithDistance(z, origin))
-            .OrderBy(z => origin is null ? 0 : z.DistanceMeters ?? double.MaxValue)
-            .ThenByDescending(z => z.AvailableSpots)
-            .ThenBy(z => z.Name)
-            .FirstOrDefault();
+        var alternative = zones.SkipWhile(z => z.Id != zoneId).Skip(1).FirstOrDefault(OffersSpots);
+        if (alternative is not null)
+            alternative = WithDistance(alternative, origin);
 
         var isFull = source.Status == ZoneOccupancyStatus.Full.ToApiValue();
         var message = alternative is null
-            ? "No other zone has free spots right now."
+            ? "No later zone on this route has free spaces."
             : isFull
-                ? $"{source.Name} is full. Nearest zone with free spots: {alternative.Name}."
-                : $"Nearest other zone with free spots: {alternative.Name}.";
+                ? $"{source.Name} is full. Next zone with free spaces: {alternative.Name}."
+                : $"Next zone with free spaces: {alternative.Name}.";
 
         return OperationResult<AlternateZoneDto>.Ok(
             new AlternateZoneDto(source.Id, source.Name, source.Status, isFull, alternative, message));

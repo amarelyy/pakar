@@ -18,7 +18,10 @@ public sealed record ZoneAdminDto(
     string? OverrideStatus,
     string? OverrideNote,
     DateTime? OverrideSetAt,
-    ZoneMapAreaDto? MapArea = null);
+    ZoneMapAreaDto? MapArea = null,
+    int? RecommendationPriority = null);
+
+public sealed record ZonePriorityRequest(Guid[]? ZoneIds, Guid[]? PreviousZoneIds);
 
 /// <summary>
 /// Body for adding or editing a video source (FR 14). <see cref="VideoFile"/> is a file name inside the

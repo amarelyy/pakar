@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Pakar.Application.Common;
 using Pakar.Application.DTOs;
@@ -74,6 +75,36 @@ public sealed class FacilityAdminService(AppDbContext db, TimeProvider clock) : 
 
         var cameraCount = await db.Cameras.CountAsync(c => c.ZoneId == id, ct);
         return OperationResult<ZoneAdminDto>.Ok(ToDto(zone, spotCount, cameraCount));
+    }
+
+    public async Task<OperationResult<bool>> SetZonePriorityAsync(ZonePriorityRequest request, CancellationToken ct = default)
+    {
+        if (request.ZoneIds is not { } ids || ids.Distinct().Count() != ids.Length)
+            return OperationResult<bool>.Invalid("zoneIds", "Supply each active zone ID exactly once.");
+        if (request.PreviousZoneIds is not { } previous)
+            return OperationResult<bool>.Invalid("previousZoneIds", "Supply the order you started from.");
+
+        return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var zones = await db.Zones.OrderByRecommendationPriority().ToListAsync(ct);
+            var zonesById = zones.ToDictionary(zone => zone.Id);
+            var current = zones.Select(zone => zone.Id).ToArray();
+
+            // Treat a repeat of an already saved order as a successful retry.
+            if (!current.SequenceEqual(ids) && !current.SequenceEqual(previous))
+                return OperationResult<bool>.Conflict("The zones or their priority changed. Reload the priority list and try again.");
+            if (ids.Length != zones.Count || ids.Any(id => !zonesById.ContainsKey(id)))
+                return OperationResult<bool>.Invalid("zoneIds", "Supply each active zone ID exactly once.");
+
+            for (var index = 0; index < ids.Length; index++)
+                zonesById[ids[index]].RecommendationPriority = index + 1;
+
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return OperationResult<bool>.Ok(true);
+        });
     }
 
     public async Task<OperationResult<bool>> DeleteZoneAsync(Guid id, CancellationToken ct = default)
@@ -186,7 +217,7 @@ public sealed class FacilityAdminService(AppDbContext db, TimeProvider clock) : 
                 : z.StatusOverride == ZoneOccupancyStatus.AlmostFull ? "almost_full" : "available",
             z.StatusOverrideNote,
             z.StatusOverrideSetAt,
-            ZoneMapAreaStorage.Deserialize(z.MapAreaJson));
+            ZoneMapAreaStorage.Deserialize(z.MapAreaJson), z.RecommendationPriority);
 
     private IQueryable<Camera> CameraQuery() => db.Cameras.AsNoTracking();
 
@@ -203,7 +234,7 @@ public sealed class FacilityAdminService(AppDbContext db, TimeProvider clock) : 
     private static ZoneAdminDto ToDto(ParkingZone zone, int spotCount, int cameraCount) => new(
         zone.Id, zone.Name, zone.Description, zone.TotalCapacity, zone.ExternalId, spotCount, cameraCount,
         zone.StatusOverride?.ToApiValue(), zone.StatusOverrideNote, zone.StatusOverrideSetAt,
-        ZoneMapAreaStorage.Deserialize(zone.MapAreaJson));
+        ZoneMapAreaStorage.Deserialize(zone.MapAreaJson), zone.RecommendationPriority);
 
     private async Task<bool> TrySaveAsync(CancellationToken ct)
     {

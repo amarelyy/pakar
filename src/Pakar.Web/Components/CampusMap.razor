@@ -41,37 +41,15 @@
             @* Both views stay rendered so a typed search or forecast survives switching tabs. *@
             <div class="panel-view" role="tabpanel" id="panel-now" aria-labelledby="tab-now" hidden="@planning">
                 <form class="parking-search" role="search" aria-label="Find parking" @onsubmit="ApplySearchAsync" @onsubmit:preventDefault>
-                    <label for="building-picker">Destination building</label>
-                    <select id="building-picker" class="form-select" @bind="buildingCode" @bind:after="BuildingChanged">
-                        <option value="">Any building</option>
-                        @foreach (var building in CampusBuilding.Destinations)
+                    <label for="destination-zone">Destination department</label>
+                    <select id="destination-zone" class="form-select" @bind="destinationZoneId">
+                        <option value="">Any department</option>
+                        @foreach (var zone in state.Zones)
                         {
-                            <option @key="building.Code" value="@building.Code">@building.Code · @building.Name</option>
+                            <option @key="zone.Id" value="@zone.Id">@zone.Name</option>
                         }
                     </select>
                     <div class="filter-row">
-                        <div class="filter-wide">
-                            <label for="building-distance">Distance limit</label>
-                            @* Distance is measured from the destination building, so it needs one. *@
-                            <div class="input-unit">
-                                @* Text, not type="number": number fields also accept "e", "+" and "-". *@
-                                <input id="building-distance" class="form-control @(DistanceError is null ? null : "is-invalid")"
-                                       type="text" inputmode="decimal" autocomplete="off" maxlength="8"
-                                       @bind="maxDistanceText" @bind:event="oninput"
-                                       disabled="@(buildingCode.Length == 0)" aria-invalid="@(DistanceError is not null)"
-                                       aria-describedby="building-distance-unit building-distance-hint"
-                                       placeholder="@(buildingCode.Length == 0 ? "Choose a destination building first" : "Any distance")" />
-                                <span id="building-distance-unit" aria-label="kilometres">km</span>
-                            </div>
-                            @if (DistanceError is { } distanceError)
-                            {
-                                <p id="building-distance-hint" class="filter-error" role="alert">@distanceError</p>
-                            }
-                            else if (buildingCode.Length > 0)
-                            {
-                                <p id="building-distance-hint" class="filter-hint">From @DistanceLimit.RangeText. Leave empty for any distance.</p>
-                            }
-                        </div>
                         <div>
                             <label for="zone-status">Status</label>
                             <select id="zone-status" class="form-select" @bind="status">
@@ -88,7 +66,7 @@
                         </div>
                     </div>
                     <div class="parking-search-actions">
-                        <button type="submit" class="btn btn-ui btn-ui-primary" disabled="@(loading || DistanceError is not null)">Search</button>
+                        <button type="submit" class="btn btn-ui btn-ui-primary" disabled="@loading">Search</button>
                         @if (appliedSearch.IsFiltered)
                         {
                             <button type="button" class="text-button small" @onclick="ResetFiltersAsync">Reset filters</button>
@@ -99,7 +77,7 @@
                      aria-orientation="horizontal" aria-label="Resize the search form and the zone list"
                      title="Drag up or down. Double-click to reset."></div>
                 <div class="zone-list-heading">
-                    <h2>@(appliedSearch.Building is { } destination ? $"Zones near {destination.Code}" : appliedSearch.IsFiltered ? "Filtered zones" : "Parking zones")</h2>
+                    <h2>@(appliedSearch.Status.Length > 0 || appliedSearch.MinimumFree.HasValue ? "Filtered zones" : "Parking zones")</h2>
                     <span role="status">@results.Count @(results.Count == 1 ? "zone" : "zones")</span>
                 </div>
                 <div class="zone-list" aria-busy="@loading">
@@ -113,6 +91,12 @@
                             @error <button type="button" class="text-button small" @onclick="RefreshAsync" disabled="@refreshing">Try again</button>
                         </div>
                     }
+                    @if (Selected is { } destination && ShowDestinationRecommendation)
+                    {
+                        <ParkingRecommendation SourceName="@destination.Name" Suggestion="alternate"
+                                               Loading="alternateLoading" Failed="alternateError"
+                                               OnRetry="LoadAlternateAsync" OnSelect="id => SelectAsync(id)" />
+                    }
                     @if (!loading && error is null && results.Count == 0)
                     {
                         <div class="empty-state">
@@ -123,9 +107,8 @@
                             }
                         </div>
                     }
-                    @foreach (var result in results)
+                    @foreach (var zone in results)
                     {
-                        var zone = result.Zone;
                         var waitingForSource = state.IsWaitingForSource(zone);
                         <button type="button" @key="zone.Id" class="zone-card @(zone.Id == selectedId ? "selected" : null)"
                                 @onclick="() => SelectAsync(zone.Id)" aria-pressed="@(zone.Id == selectedId)">
@@ -139,14 +122,6 @@
                                 @if (zone.IsDemo)
                                 {
                                     <span class="muted">Demo data</span>
-                                }
-                                @if (result.DistanceMeters is { } distance)
-                                {
-                                    <span title="Straight-line distance">@($"{distance / 1000:0.00} km from {appliedSearch.Building!.Code}")</span>
-                                }
-                                else if (appliedSearch.Building is not null)
-                                {
-                                    <span>Distance unavailable</span>
                                 }
                                 @if (waitingForSource)
                                 {
@@ -171,7 +146,7 @@
                 <div class="panel-foot">Availability may change before you arrive.</div>
             </div>
             <div class="panel-view" role="tabpanel" id="panel-plan" aria-labelledby="tab-plan" hidden="@(!planning)">
-                <ParkingForecast OnSelectZone="SelectAlternativeAsync" />
+                <ParkingForecast OnSelectZone="SelectForecastZoneAsync" />
             </div>
             <div class="splitter splitter-width" data-split="width" role="separator" tabindex="0"
                  aria-orientation="vertical" aria-label="Resize the parking panel"
@@ -199,7 +174,7 @@
                 var waitingForSource = state.IsWaitingForSource(selected);
                 <section class="zone-detail card" aria-label="Zone details">
                     <div class="zone-card-top">
-                        <p class="eyebrow">SELECTED ZONE</p>
+                        <p class="eyebrow">@(selected.Id == appliedSearch.DestinationZoneId ? "DESTINATION ZONE" : "SELECTED ZONE")</p>
                         <button type="button" class="text-button" @onclick="CloseDetailAsync" aria-label="Close zone details">×</button>
                     </div>
                     <h2 @ref="detailHeading" tabindex="-1">@selected.Name</h2>
@@ -230,43 +205,11 @@
                     {
                         <UserReportForm @key="selected.Id" Zone="selected" />
                     }
-                    @if (selected.Status == "full")
+                    @if (selected.Status == "full" && !ShowDestinationRecommendation)
                     {
-                        @if (alternateLoading)
-                        {
-                            <p role="status">Finding an alternative zone…</p>
-                        }
-                        @if (alternateError)
-                        {
-                            <p class="notice danger" role="alert">
-                                Could not load alternative zones.
-                                <button type="button" class="text-button small" @onclick="LoadAlternateAsync">Try again</button>
-                            </p>
-                        }
-                        @if (alternate is { } suggestion)
-                        {
-                            <div class="alternative">
-                                <p class="eyebrow">@(suggestion.Alternative is null ? "NO ALTERNATIVE FOUND" : "ALTERNATIVE ZONE")</p>
-                                @if (suggestion.Alternative is { } other)
-                                {
-                                    <button type="button" class="alternative-link" @onclick="() => SelectAlternativeAsync(other.Id)">
-                                        <span>
-                                            <strong>@other.Name</strong>
-                                            <span class="cell-sub">@other.AvailableSpots free@(other.DistanceMeters is { } distance ? $" · {distance:0} m from this zone" : "")</span>
-                                            @if (other.IsDemo)
-                                            {
-                                                <span class="cell-sub">Demo data</span>
-                                            }
-                                        </span>
-                                        <span aria-hidden="true">→</span>
-                                    </button>
-                                }
-                                else
-                                {
-                                    <p>No other zones have free spaces.</p>
-                                }
-                            </div>
-                        }
+                        <ParkingRecommendation SourceName="@selected.Name" Suggestion="alternate"
+                                               Loading="alternateLoading" Failed="alternateError"
+                                               OnRetry="LoadAlternateAsync" OnSelect="id => SelectAsync(id)" />
                     }
                     @if (selected.Spots.Count > 0)
                     {

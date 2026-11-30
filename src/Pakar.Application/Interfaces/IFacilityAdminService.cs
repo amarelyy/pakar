@@ -13,6 +13,7 @@ public interface IFacilityAdminService
     Task<OperationResult<ZoneAdminDto>> GetZoneAsync(Guid id, CancellationToken ct = default);
     Task<OperationResult<ZoneAdminDto>> CreateZoneAsync(ZoneRequest request, CancellationToken ct = default);
     Task<OperationResult<ZoneAdminDto>> UpdateZoneAsync(Guid id, ZoneRequest request, CancellationToken ct = default);
+    Task<OperationResult<bool>> SetZonePriorityAsync(ZonePriorityRequest request, CancellationToken ct = default);
     Task<OperationResult<bool>> DeleteZoneAsync(Guid id, CancellationToken ct = default);
 
     /// <param name="zoneId">When given, only the cameras of that zone.</param>

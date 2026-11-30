@@ -2,3 +2,47 @@
     margin-top: 1.25rem;
     border-top: 1px solid var(--hairline);
 }
+
+.zone-priority {
+    margin-top: 1rem;
+    padding: 1rem clamp(0.85rem, 3vw, 1.5rem);
+}
+
+.zone-priority h2 {
+    font-size: 1.125rem;
+}
+
+.zone-priority-list {
+    display: grid;
+    gap: 0.5rem;
+    padding-left: 0;
+    list-style-type: none;
+}
+
+.zone-priority-card {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--hairline);
+    border-radius: 0.75rem;
+}
+
+.zone-priority-card[draggable="true"] {
+    cursor: grab;
+}
+
+.zone-priority-grip {
+    font-size: 1.25rem;
+    color: var(--muted);
+}
+
+.zone-priority-name {
+    flex: 1;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+}
+
+.zone-priority .notice {
+    margin: 0.75rem 0 0;
+}

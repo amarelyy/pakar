@@ -92,10 +92,6 @@
     box-shadow: none;
 }
 
-.parking-page .parking-search .input-unit span {
-    background: transparent;
-}
-
 /* Map page: the coral band stays; its heading reads as a sentence. */
 .parking-page .parking-heading h1 {
     letter-spacing: -.025em;

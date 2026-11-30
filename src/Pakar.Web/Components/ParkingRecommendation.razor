@@ -1,0 +1,47 @@
+@using Pakar.Application.DTOs
+
+<section class="alternative" aria-label="Parking recommendation">
+    <p class="eyebrow">@SourceName is full</p>
+    @if (Failed)
+    {
+        <div class="notice danger" role="alert">
+            Could not load the recommendation.
+            <button type="button" class="text-button small" @onclick="OnRetry">Try again</button>
+        </div>
+    }
+    else if (Suggestion is { } suggestion)
+    {
+        @if (suggestion.Alternative is { } recommendation)
+        {
+            <button type="button" class="alternative-link" @onclick="() => OnSelect.InvokeAsync(recommendation.Id)">
+                <span>
+                    <span class="cell-sub">Recommended zone</span>
+                    <strong>@recommendation.Name</strong>
+                    <span class="cell-sub">@recommendation.AvailableSpots free</span>
+                    @if (recommendation.IsDemo)
+                    {
+                        <span class="cell-sub">Demo data</span>
+                    }
+                </span>
+                <span aria-hidden="true">→</span>
+            </button>
+        }
+        else
+        {
+            <p role="status">@suggestion.Message</p>
+        }
+    }
+    else if (Loading)
+    {
+        <p role="status">Finding an alternative zone…</p>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string SourceName { get; set; } = "";
+    [Parameter] public AlternateZoneDto? Suggestion { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public bool Failed { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback<Guid> OnSelect { get; set; }
+}

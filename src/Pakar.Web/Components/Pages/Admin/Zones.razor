@@ -119,12 +119,75 @@
                 {
                     <button type="button" class="btn btn-ui" disabled="@saving" @onclick="CancelEdit">Cancel</button>
                 }
-                <button type="submit" class="btn btn-ui btn-ui-primary" disabled="@saving">
+                <button type="submit" class="btn btn-ui btn-ui-primary" disabled="@(saving || savingPriority)">
                     @(saving ? "Saving..." : editingId is null ? "Add zone" : "Save changes")
                 </button>
             </div>
         </div>
     </form>
+
+    <section class="admin-panel zone-priority" aria-labelledby="zone-priority-title">
+        <h2 id="zone-priority-title">Recommendation priority</h2>
+        <p class="muted">Arrange zones in road order from top to bottom. When a zone is full, Find now suggests the next zone with free spaces.</p>
+
+        @if (loading)
+        {
+            <p role="status">Loading priority list…</p>
+        }
+        else if (loadError is not null)
+        {
+            <p role="alert">@loadError</p>
+            <button type="button" class="btn btn-ui" @onclick="LoadAsync">Reload priority list</button>
+        }
+        else if (priorityZones.Count == 0)
+        {
+            <p>Add a zone to start the list.</p>
+        }
+        else
+        {
+            <p class="muted">Drag the cards or use the arrows. New zones start at the bottom.</p>
+            <ol class="zone-priority-list">
+                @for (var index = 0; index < priorityZones.Count; index++)
+                {
+                    var priorityZone = priorityZones[index];
+                    var first = index == 0;
+                    var last = index == priorityZones.Count - 1;
+                    <li @key="priorityZone.Id" class="zone-priority-card"
+                        draggable="@(CanMovePriority ? "true" : "false")"
+                        @ondragstart="() => draggedZoneId = priorityZone.Id"
+                        @ondragend="() => draggedZoneId = null"
+                        @ondragover:preventDefault
+                        @ondrop:preventDefault
+                        @ondrop="() => DropPriority(priorityZone.Id)">
+                        <span class="zone-priority-grip" aria-hidden="true">⠿</span>
+                        <span class="zone-priority-name">@priorityZone.Name</span>
+                        <button type="button" class="btn btn-ui btn-sm" aria-label="Move @priorityZone.Name up"
+                                disabled="@(!CanMovePriority || first)" @onclick="() => MovePriority(priorityZone.Id, -1)">↑</button>
+                        <button type="button" class="btn btn-ui btn-sm" aria-label="Move @priorityZone.Name down"
+                                disabled="@(!CanMovePriority || last)" @onclick="() => MovePriority(priorityZone.Id, 1)">↓</button>
+                    </li>
+                }
+            </ol>
+            <div class="admin-inline">
+                <button type="button" class="btn btn-ui btn-ui-primary"
+                        disabled="@(!CanMovePriority || !PriorityChanged)" @onclick="SavePriorityAsync">
+                    @(savingPriority ? "Saving…" : "Save priority order")
+                </button>
+                @if (priorityError is not null)
+                {
+                    <button type="button" class="btn btn-ui" disabled="@savingPriority" @onclick="ReloadPriorityAsync">Reload priority list</button>
+                }
+            </div>
+            @if (priorityError is { } saveError)
+            {
+                <p class="notice danger" role="alert">@(saveError.Fields.Values.SelectMany(messages => messages).FirstOrDefault() ?? saveError.Message)</p>
+            }
+            @if (prioritySaved)
+            {
+                <p class="notice success" role="status">Recommendation priority saved.</p>
+            }
+        }
+    </section>
     </div>
 
     <div id="view-first" class="tab-view from-left" role="tabpanel" aria-labelledby="tab-first" hidden="@showForm">
@@ -272,6 +335,14 @@
     private static readonly string[] KnownFields = ["name", "description", "totalCapacity", "mapArea"];
 
     private List<ZoneRow> rows = new();
+    private List<ZoneRow> priorityZones = [];
+    private Guid[] savedPriority = [];
+    private Guid? draggedZoneId;
+    private ApiError? priorityError;
+    private bool savingPriority;
+    private bool prioritySaved;
+    private bool CanMovePriority => priorityZones.Count > 1 && !savingPriority && !saving;
+    private bool PriorityChanged => !priorityZones.Select(zone => zone.Id).SequenceEqual(savedPriority);
     private ZoneForm form = new();
     private Guid? editingId;
     private bool showForm;
@@ -325,10 +396,94 @@
         if (result.Ok)
         {
             rows = result.Value ?? new();
+            SyncPriority();
             await LoadOverridesAsync();
         }
         else loadError = result.Error!.Message;
         loading = false;
+    }
+
+    private void SyncPriority()
+    {
+        var zones = rows.OrderBy(zone => zone.RecommendationPriority ?? int.MaxValue).ThenBy(zone => zone.ExternalId).ToList();
+        var order = zones.Select(zone => zone.Id).ToArray();
+
+        // Keep local moves when a zone is added or removed and the remaining saved order is unchanged.
+        var previousIds = savedPriority.ToHashSet();
+        var zonesById = zones.ToDictionary(zone => zone.Id);
+        if (PriorityChanged && savedPriority.Where(zonesById.ContainsKey).SequenceEqual(order.Where(previousIds.Contains)))
+        {
+            priorityZones = priorityZones.Where(zone => zonesById.ContainsKey(zone.Id)).Select(zone => zonesById[zone.Id])
+                .Concat(zones.Where(zone => !previousIds.Contains(zone.Id))).ToList();
+        }
+        else
+        {
+            priorityZones = zones;
+        }
+
+        savedPriority = order;
+        draggedZoneId = null;
+    }
+
+    private void MovePriority(Guid id, int offset)
+    {
+        var index = priorityZones.FindIndex(zone => zone.Id == id);
+        ReorderPriority(index, index + offset);
+    }
+
+    private void DropPriority(Guid targetId)
+    {
+        if (draggedZoneId is { } id)
+        {
+            ReorderPriority(priorityZones.FindIndex(zone => zone.Id == id),
+                priorityZones.FindIndex(zone => zone.Id == targetId));
+        }
+        draggedZoneId = null;
+    }
+
+    private void ReorderPriority(int from, int to)
+    {
+        if (!CanMovePriority || from < 0 || from == to || to < 0 || to >= priorityZones.Count)
+            return;
+
+        var zone = priorityZones[from];
+        priorityZones.RemoveAt(from);
+        priorityZones.Insert(to, zone);
+        prioritySaved = false;
+    }
+
+    private async Task SavePriorityAsync()
+    {
+        if (!CanMovePriority || !PriorityChanged)
+            return;
+
+        savingPriority = true;
+        priorityError = null;
+        prioritySaved = false;
+        try
+        {
+            var order = priorityZones.Select(zone => zone.Id).ToArray();
+            var result = await Api.SendAsync(HttpMethod.Put, "api/zones/recommendation-priority", new ZonePriorityRequest(order, savedPriority));
+            priorityError = result.Error;
+            if (result.Ok)
+            {
+                savedPriority = order;
+                prioritySaved = true;
+            }
+        }
+        finally
+        {
+            savingPriority = false;
+        }
+    }
+
+    private Task ReloadPriorityAsync()
+    {
+        priorityError = null;
+        prioritySaved = false;
+        priorityZones = [];
+        savedPriority = [];
+        return LoadAsync();
     }
 
     private async Task LoadOverridesAsync()
@@ -394,7 +549,7 @@
 
     private async Task SaveAsync()
     {
-        if (saving)
+        if (saving || savingPriority)
             return;
 
         saving = true;
@@ -428,7 +583,8 @@
 
         info = wasEdit ? "Zone updated." : "Zone added.";
         ResetForm();
-        showForm = false;
+        prioritySaved = false;
+        showForm = !wasEdit;
         await LoadAsync();
     }
 
@@ -507,6 +663,7 @@
         public int SpotCount { get; set; }
         public int CameraCount { get; set; }
         public int ExternalId { get; set; }
+        public int? RecommendationPriority { get; set; }
         public ZoneMapAreaDto? MapArea { get; set; }
     }
 

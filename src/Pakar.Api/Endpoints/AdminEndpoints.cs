@@ -28,6 +28,11 @@ public static class AdminEndpoints
             (await service.CreateZoneAsync(request, ct))
                 .ToHttpResult(zone => Results.Created($"/api/zones/{zone.Id}", zone))).WithTags("Admin - Zones");
 
+        admin.MapPut("/zones/recommendation-priority", async (ZonePriorityRequest request, IFacilityAdminService service,
+                CancellationToken ct) =>
+            (await service.SetZonePriorityAsync(request, ct)).ToHttpResult(_ => Results.NoContent()))
+            .WithTags("Admin - Zones");
+
         admin.MapPut("/zones/{id:guid}", async (Guid id, ZoneRequest request, IFacilityAdminService service,
                 ParkingStateStore store, CancellationToken ct) =>
             (await service.UpdateZoneAsync(id, request, ct)).ToHttpResult(zone =>

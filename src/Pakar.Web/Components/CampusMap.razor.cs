@@ -23,14 +23,12 @@ public partial class CampusMap : IAsyncDisposable
     private DateTimeOffset now = DateTimeOffset.UtcNow;
     private Guid? selectedId;
     private AlternateZoneDto? alternate;
-    private string buildingCode = "";
-    private string maxDistanceText = "";
+    private Guid? destinationZoneId;
     private bool planning;
-    private string? DistanceError => buildingCode.Length == 0 ? null : DistanceLimit.Validate(maxDistanceText);
     private string status = "";
     private int? minimum;
     private ParkingZoneSearch appliedSearch = new();
-    private IReadOnlyList<ParkingZoneResult> results = [];
+    private IReadOnlyList<ZoneDto> results = [];
     private int alternateVersion;
     private bool loading = true;
     private bool refreshing, alternateLoading, alternateError;
@@ -38,6 +36,9 @@ public partial class CampusMap : IAsyncDisposable
     private string? error, mapError;
 
     private ZoneDto? Selected => state.Zones.FirstOrDefault(zone => zone.Id == selectedId);
+
+    private bool ShowDestinationRecommendation => !planning && Selected is { Status: "full" } selected &&
+        selected.Id == appliedSearch.DestinationZoneId;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -110,27 +111,23 @@ public partial class CampusMap : IAsyncDisposable
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
 
-    private void BuildingChanged()
-    {
-        if (buildingCode.Length == 0)
-            maxDistanceText = "";
-    }
-
     private Task ApplySearchAsync()
     {
-        var building = CampusBuilding.Destinations.FirstOrDefault(candidate => candidate.Code == buildingCode);
-        // The limit is typed in kilometres; the search measures in metres. Invalid text keeps the last search.
-        int? maxDistanceMeters = null;
-        if (building is not null && !DistanceLimit.TryParseMeters(maxDistanceText, out maxDistanceMeters, out _))
-            return Task.CompletedTask;
-        appliedSearch = new(building, maxDistanceMeters, status, minimum);
+        appliedSearch = new(destinationZoneId, status, minimum);
+        if (state.Zones.FirstOrDefault(zone => zone.Id == destinationZoneId) is { } destination)
+            return SelectAsync(destination.Id, focusDetails: destination.Status != "full");
+
+        if (selectedId is { } selected && appliedSearch.Apply(state).All(zone => zone.Id != selected))
+        {
+            selectedId = null;
+            focusDetail = false;
+        }
         return UpdateViewAsync(fitResults: true);
     }
 
     private Task ResetFiltersAsync()
     {
-        buildingCode = "";
-        maxDistanceText = "";
+        destinationZoneId = null;
         status = "";
         minimum = null;
         return ApplySearchAsync();
@@ -141,23 +138,20 @@ public partial class CampusMap : IAsyncDisposable
         ? InvokeAsync(() => SelectAsync(value))
         : Task.CompletedTask;
 
-    private async Task SelectAsync(Guid id)
+    private async Task SelectAsync(Guid id, bool focusDetails = true)
     {
         if (disposed || state.Zones.All(zone => zone.Id != id))
             return;
 
         selectedId = id;
         ClearAlternate();
-        focusDetail = true;
-        if (mapReady)
-            await JS.InvokeVoidAsync("campusMap.focusZone", id.ToString());
-
-        await UpdateViewAsync(refreshAlternate: true);
+        focusDetail = focusDetails;
+        await UpdateViewAsync(refreshAlternate: true, focusZone: id);
     }
 
-    private async Task SelectAlternativeAsync(Guid id)
+    private async Task SelectForecastZoneAsync(Guid id)
     {
-        if (results.All(result => result.Zone.Id != id))
+        if (results.All(zone => zone.Id != id))
             await ResetFiltersAsync();
 
         await SelectAsync(id);
@@ -212,28 +206,40 @@ public partial class CampusMap : IAsyncDisposable
         alternateLoading = alternateError = false;
     }
 
-    private async Task UpdateViewAsync(bool refreshAlternate = false, bool fitResults = false)
+    private async Task UpdateViewAsync(bool refreshAlternate = false, bool fitResults = false, Guid? focusZone = null)
     {
         if (disposed)
             return;
 
         now = DateTimeOffset.UtcNow;
         var availabilityChanged = state.Refresh(now);
+        if (destinationZoneId is { } destination && state.Zones.All(zone => zone.Id != destination))
+            destinationZoneId = null;
+        if (appliedSearch.DestinationZoneId is { } applied && state.Zones.All(zone => zone.Id != applied))
+            appliedSearch = appliedSearch with { DestinationZoneId = null };
+
         results = appliedSearch.Apply(state);
-        if (selectedId is { } id && results.All(result => result.Zone.Id != id))
+        var selected = Selected;
+        if (selected is null)
         {
             selectedId = null;
             focusDetail = false;
         }
-        if (Selected?.Status != "full")
+        if (selected?.Status != "full")
             ClearAlternate();
 
         StateHasChanged();
         if (mapReady)
         {
-            var zones = results.Select(result => CampusMapZone.Create(result.Zone, state, now)).ToArray();
+            // Keep the explicitly selected destination or alternative visible even if filters hide it from the list.
+            var visible = selected is not null && results.All(zone => zone.Id != selected.Id)
+                ? results.Append(selected)
+                : results;
+            var zones = visible.Select(zone => CampusMapZone.Create(zone, state, now)).ToArray();
             await JS.InvokeVoidAsync("campusMap.renderZones", zones, selectedId?.ToString());
-            if (fitResults)
+            if (focusZone is { } id)
+                await JS.InvokeVoidAsync("campusMap.focusZone", id.ToString());
+            else if (fitResults)
                 await JS.InvokeVoidAsync("campusMap.fit");
         }
 

@@ -181,7 +181,7 @@
     margin-top: .3rem;
 }
 
-#building-picker {
+#destination-zone {
     min-height: 3rem;
     padding: .6rem 2.25rem .6rem 2.6rem;
     border: 1px solid #cfd6de;
@@ -673,6 +673,12 @@
     padding-top: 14px
 }
 
+.zone-list .alternative {
+    margin: 0 0 12px;
+    padding-top: 0;
+    border-top: 0
+}
+
 .alternative .eyebrow {
     color: var(--brand-strong)
 }
@@ -902,64 +908,6 @@
 @media (prefers-reduced-motion: reduce) {
     .connection-label.online .connection-dot, .zone-detail { animation: none }
     .zone-card, .zone-card:hover { transition: none; transform: none }
-}
-
-/* Distance limit: a number field with a "km" suffix, spanning the filter row. */
-.filter-row .filter-wide {
-    grid-column: 1 / -1
-}
-
-.input-unit {
-    position: relative
-}
-
-.input-unit .form-control {
-    padding-right: 2.75rem
-}
-
-.input-unit > span {
-    position: absolute;
-    right: 12px;
-    bottom: 0;
-    display: flex;
-    align-items: center;
-    height: 38px;
-    color: var(--muted);
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 700;
-    pointer-events: none
-}
-
-.input-unit .form-control:disabled {
-    background: #f1f3f6;
-    cursor: not-allowed
-}
-
-.input-unit .form-control:disabled::placeholder {
-    color: var(--muted);
-    font-style: italic
-}
-
-.filter-hint, .filter-error {
-    margin: 6px 0 0;
-    font-size: 11px;
-    line-height: 1.35
-}
-
-.filter-hint {
-    color: var(--muted)
-}
-
-.filter-error {
-    color: var(--bad-ink);
-    font-weight: 700
-}
-
-.input-unit .form-control.is-invalid {
-    border-color: var(--bad);
-    background-image: none;
-    box-shadow: 0 0 0 .2rem rgba(216, 40, 60, .15)
 }
 
 /* Find now / Plan ahead tabs */

@@ -11,8 +11,8 @@ public interface IZoneQueryService
     Task<OperationResult<IReadOnlyList<ZoneSummaryDto>>> SearchAsync(ZoneSearchQuery query, CancellationToken ct = default);
 
     /// <summary>
-    /// Nearest zone with free spots, measured from the given point or, when none is given,
-    /// from the center of the requested zone's spots.
+    /// Next zone with free spots in the recommendation order. Distance, when available,
+    /// is measured from the given point or the center of the requested zone's spots.
     /// </summary>
     Task<OperationResult<AlternateZoneDto>> FindAlternateAsync(Guid zoneId, double? lat, double? lng, CancellationToken ct = default);
 }

@@ -56,3 +56,47 @@ public sealed record ParkingZoneSearch(
         return GeoDistance.HaversineMeters(Building.Location, center);
     }
 }
+
+/// <summary>
+/// The distance limit typed in the parking search, in kilometres: digits with at most one dot,
+/// from 0.01 to 50 km. An empty field means no limit.
+/// </summary>
+public static partial class DistanceLimit
+{
+    public const decimal MinKm = 0.01m;
+    public const decimal MaxKm = 50m;
+    public const string RangeText = "0.01 to 50 km";
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(\d+(\.\d*)?|\.\d+)$")]
+    private static partial System.Text.RegularExpressions.Regex Format();
+
+    /// <summary>Returns an error message for invalid text, or null when the text is valid or empty.</summary>
+    public static string? Validate(string? text) => TryParseMeters(text, out _, out var error) ? null : error;
+
+    /// <summary>Converts the text to whole metres (rounded up). Empty text gives null meaning no limit.</summary>
+    public static bool TryParseMeters(string? text, out int? meters, out string? error)
+    {
+        meters = null;
+        error = null;
+        var value = text?.Trim() ?? "";
+        if (value.Length == 0)
+            return true;
+
+        if (!Format().IsMatch(value) ||
+            !decimal.TryParse(value, System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture, out var km))
+        {
+            error = "Use numbers and one dot only, for example 0.5.";
+            return false;
+        }
+
+        if (km < MinKm || km > MaxKm)
+        {
+            error = $"Enter a distance from {RangeText}.";
+            return false;
+        }
+
+        meters = (int)Math.Ceiling(km * 1000);
+        return true;
+    }
+}

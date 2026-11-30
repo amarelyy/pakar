@@ -940,3 +940,24 @@
     color: var(--muted);
     font-style: italic
 }
+
+.filter-hint, .filter-error {
+    margin: 6px 0 0;
+    font-size: 11px;
+    line-height: 1.35
+}
+
+.filter-hint {
+    color: var(--muted)
+}
+
+.filter-error {
+    color: var(--bad-ink);
+    font-weight: 700
+}
+
+.input-unit .form-control.is-invalid {
+    border-color: var(--bad);
+    background-image: none;
+    box-shadow: 0 0 0 .2rem rgba(216, 40, 60, .15)
+}

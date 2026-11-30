@@ -24,7 +24,8 @@ public partial class CampusMap : IAsyncDisposable
     private Guid? selectedId;
     private AlternateZoneDto? alternate;
     private string buildingCode = "";
-    private decimal? maxDistanceKm;
+    private string maxDistanceText = "";
+    private string? DistanceError => buildingCode.Length == 0 ? null : DistanceLimit.Validate(maxDistanceText);
     private string status = "";
     private int? minimum;
     private ParkingZoneSearch appliedSearch = new();
@@ -111,16 +112,16 @@ public partial class CampusMap : IAsyncDisposable
     private void BuildingChanged()
     {
         if (buildingCode.Length == 0)
-            maxDistanceKm = null;
+            maxDistanceText = "";
     }
 
     private Task ApplySearchAsync()
     {
         var building = CampusBuilding.Destinations.FirstOrDefault(candidate => candidate.Code == buildingCode);
-        // The limit is typed in kilometres; the search measures in metres. Zero or less means no limit.
-        int? maxDistanceMeters = building is not null && maxDistanceKm > 0
-            ? (int)Math.Ceiling(maxDistanceKm.Value * 1000)
-            : null;
+        // The limit is typed in kilometres; the search measures in metres. Invalid text keeps the last search.
+        int? maxDistanceMeters = null;
+        if (building is not null && !DistanceLimit.TryParseMeters(maxDistanceText, out maxDistanceMeters, out _))
+            return Task.CompletedTask;
         appliedSearch = new(building, maxDistanceMeters, status, minimum);
         return UpdateViewAsync(fitResults: true);
     }
@@ -128,7 +129,7 @@ public partial class CampusMap : IAsyncDisposable
     private Task ResetFiltersAsync()
     {
         buildingCode = "";
-        maxDistanceKm = null;
+        maxDistanceText = "";
         status = "";
         minimum = null;
         return ApplySearchAsync();

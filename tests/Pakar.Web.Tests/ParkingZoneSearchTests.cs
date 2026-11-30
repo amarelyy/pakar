@@ -32,7 +32,7 @@ public class ParkingZoneSearchTests
     }
 
     [Fact]
-    public void CombinesRadiusAvailabilityStatusAndExactZoneWithLiveReadings()
+    public void CombinesRadiusAvailabilityAndStatusWithLiveReadings()
     {
         var nearby = MakeZone("Nearby", offset: .0003, free: 2);
         var far = MakeZone("Far", offset: .0015, free: 3);
@@ -44,7 +44,6 @@ public class ParkingZoneSearchTests
         var search = new ParkingZoneSearch(Building, MaxDistanceMeters: 100, Status: "available", MinimumFree: 2);
 
         Assert.Equal(nearby.Id, Assert.Single(search.Apply(state)).Zone.Id);
-        Assert.Empty((search with { ZoneId = far.Id }).Apply(state));
 
         state.Refresh(Now.AddMinutes(2));
 

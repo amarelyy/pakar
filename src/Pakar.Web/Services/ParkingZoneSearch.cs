@@ -19,15 +19,14 @@ public sealed record CampusBuilding(string Code, string Name, GeoPoint Location)
 public sealed record ParkingZoneResult(ZoneDto Zone, double? DistanceMeters);
 
 public sealed record ParkingZoneSearch(
-    CampusBuilding? Building = null, int? MaxDistanceMeters = null, Guid? ZoneId = null,
+    CampusBuilding? Building = null, int? MaxDistanceMeters = null,
     string Status = "", int? MinimumFree = null)
 {
     private static readonly double[][] CampusBounds = ZoneMapAreaRules.CampusBounds;
 
-    public bool IsFiltered => Building is not null || ZoneId.HasValue || Status.Length > 0 || MinimumFree.HasValue;
+    public bool IsFiltered => Building is not null || Status.Length > 0 || MinimumFree.HasValue;
 
     public IReadOnlyList<ParkingZoneResult> Apply(ParkingMapState state) => state.Zones
-        .Where(zone => ZoneId is null || zone.Id == ZoneId)
         .Where(zone => Status.Length == 0 || Status == state.DisplayStatus(zone))
         .Where(zone => MinimumFree is null or 0 ||
             (!state.IsWaitingForSource(zone) && zone.AvailableSpots >= MinimumFree.Value))

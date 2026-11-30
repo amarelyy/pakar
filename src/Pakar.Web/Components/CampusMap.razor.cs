@@ -24,8 +24,7 @@ public partial class CampusMap : IAsyncDisposable
     private Guid? selectedId;
     private AlternateZoneDto? alternate;
     private string buildingCode = "";
-    private int? maxDistance;
-    private Guid? zoneFilterId;
+    private decimal? maxDistanceKm;
     private string status = "";
     private int? minimum;
     private ParkingZoneSearch appliedSearch = new();
@@ -78,10 +77,6 @@ public partial class CampusMap : IAsyncDisposable
             using var client = HttpClients.CreateClient("api");
             var zones = await client.GetFromJsonAsync<List<ZoneDto>>("api/parking/zones", lifetime.Token) ?? [];
             state.Reset(zones, DateTimeOffset.UtcNow);
-            if (zoneFilterId is { } id && zones.All(zone => zone.Id != id))
-                zoneFilterId = null;
-            if (appliedSearch.ZoneId is { } appliedId && zones.All(zone => zone.Id != appliedId))
-                appliedSearch = appliedSearch with { ZoneId = null };
             error = null;
         }
         catch (Exception ex) when (IsConnectionFailure(ex))
@@ -116,21 +111,24 @@ public partial class CampusMap : IAsyncDisposable
     private void BuildingChanged()
     {
         if (buildingCode.Length == 0)
-            maxDistance = null;
+            maxDistanceKm = null;
     }
 
     private Task ApplySearchAsync()
     {
         var building = CampusBuilding.Destinations.FirstOrDefault(candidate => candidate.Code == buildingCode);
-        appliedSearch = new(building, maxDistance, zoneFilterId, status, minimum);
+        // The limit is typed in kilometres; the search measures in metres. Zero or less means no limit.
+        int? maxDistanceMeters = building is not null && maxDistanceKm > 0
+            ? (int)Math.Ceiling(maxDistanceKm.Value * 1000)
+            : null;
+        appliedSearch = new(building, maxDistanceMeters, status, minimum);
         return UpdateViewAsync(fitResults: true);
     }
 
     private Task ResetFiltersAsync()
     {
         buildingCode = "";
-        maxDistance = null;
-        zoneFilterId = null;
+        maxDistanceKm = null;
         status = "";
         minimum = null;
         return ApplySearchAsync();

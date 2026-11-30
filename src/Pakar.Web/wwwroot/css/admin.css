@@ -403,3 +403,123 @@ textarea.admin-input {
 @media (prefers-reduced-motion: reduce) {
     .admin-tile, .admin-tile:hover, .admin-tile-arrow { transition: none; transform: none; }
 }
+
+/* Two views side by side: choose one, and it slides in from its side. */
+.view-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 1rem;
+    padding: 6px;
+    border-radius: 999px;
+    background: var(--card, #fff);
+    box-shadow: var(--shadow-sm);
+}
+
+.view-tab {
+    display: grid;
+    padding: .65rem 1rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-soft);
+    text-align: center;
+    cursor: pointer;
+    transition: background-color .15s, color .15s;
+}
+
+.view-tab strong {
+    font-family: var(--font-display);
+    font-size: .95rem;
+}
+
+.view-tab span {
+    color: var(--muted);
+    font-size: .78rem;
+}
+
+.view-tab[aria-selected="true"] {
+    background: var(--ink);
+    color: #fff;
+}
+
+.view-tab[aria-selected="true"] span {
+    color: rgba(255, 255, 255, .72);
+}
+
+.view-tab:focus-visible {
+    outline: 2px solid var(--sky);
+    outline-offset: 2px;
+}
+
+.tab-view {
+    animation: slide-from-left .25s ease-out;
+}
+
+.tab-view.from-right {
+    animation-name: slide-from-right;
+}
+
+@keyframes slide-from-left {
+    from { opacity: 0; transform: translateX(-32px); }
+}
+
+@keyframes slide-from-right {
+    from { opacity: 0; transform: translateX(32px); }
+}
+
+@media (max-width: 560px) {
+    .view-tabs {
+        border-radius: var(--radius);
+    }
+
+    .view-tab {
+        padding: .5rem;
+        border-radius: var(--radius-sm);
+    }
+
+    .view-tab strong {
+        font-size: .8rem;
+    }
+
+    .view-tab span {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tab-view {
+        animation: none;
+    }
+}
+
+/* Row actions two by two on wide screens, so the zone and camera lists stay short. */
+@media (min-width: 901px) {
+    .admin-table-zones .admin-row-actions,
+    .admin-table-cameras .admin-row-actions {
+        display: grid;
+        grid-template-columns: repeat(2, max-content);
+        justify-content: start;
+        gap: .4rem;
+    }
+
+    .admin-table-zones .admin-row-actions > .admin-confirmation,
+    .admin-table-cameras .admin-row-actions > .admin-confirmation {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Report statuses: four choices in one row. Selection stays readable while a list is loading. */
+.view-tabs.report-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.report-tabs .view-tab:disabled {
+    cursor: progress;
+}
+
+@media (max-width: 560px) {
+    .view-tabs.report-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

@@ -1,6 +1,7 @@
-@implements IDisposable
+@implements IAsyncDisposable
 @inject UserSession Session
 @inject NavigationManager Navigation
+@inject IJSRuntime Js
 
 @if (!loaded)
 {
@@ -14,44 +15,107 @@
 }
 else
 {
-    <span class="account-name" title="@user.Email">
-        <strong>@user.Name</strong>
-        @if (user.IsAdmin)
+    <div class="account-menu" @onkeydown="CloseOnEscape">
+        <button type="button" class="account-button" aria-haspopup="true" aria-expanded="@(open ? "true" : "false")"
+                aria-controls="account-panel" aria-label="@($"Account of {DisplayName}")" @onclick="() => open = !open">
+            <span class="account-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></svg>
+            </span>
+            @if (user.IsAdmin)
+            {
+                <span class="account-role">Admin</span>
+            }
+        </button>
+
+        @if (open)
         {
-            <span class="account-role">Admin</span>
+            <div class="account-outside" aria-hidden="true" @onclick="() => open = false"></div>
+            <div id="account-panel" class="account-panel">
+                <p class="account-who">
+                    <strong>@DisplayName</strong>
+                    <span>@user.Email</span>
+                </p>
+                @* Admins review every report under Admin → Parking reports, so "My Reports" is for regular users only. *@
+                @if (!user.IsAdmin)
+                {
+                    <NavLink class="account-item" href="reports">My Reports</NavLink>
+                }
+                <NavLink class="account-item" href="account/password">Change password</NavLink>
+                <button type="button" class="account-item danger" @onclick="AskToLogOutAsync">Log out</button>
+            </div>
         }
-    </span>
-    @* Admins review every report under Admin → Parking reports, so "My Reports" is for regular users only. *@
-    @if (!user.IsAdmin)
-    {
-        <NavLink class="btn btn-ui btn-ui-quiet btn-sm" href="reports">My Reports</NavLink>
-    }
-    <NavLink class="btn btn-ui btn-ui-quiet btn-sm" href="account/password">Change password</NavLink>
-    <button type="button" class="btn btn-ui btn-sm" @onclick="LogoutAsync">Log out</button>
+    </div>
+
+    @* A native dialog stays above the whole page and keeps the keyboard inside it. *@
+    <dialog @ref="dialog" class="logout-dialog" aria-labelledby="logout-title" aria-describedby="logout-text">
+        <h2 id="logout-title">Do you want to log out?</h2>
+        <p id="logout-text">You will need to sign in again to use your account.</p>
+        <div class="logout-actions">
+            <button type="button" class="btn btn-ui" autofocus @onclick="CancelLogoutAsync">Cancel</button>
+            <button type="button" class="btn btn-ui btn-ui-primary" @onclick="LogoutAsync">Log out</button>
+        </div>
+    </dialog>
 }
 
 @code {
     private SignedInUser? user;
     private bool loaded;
+    private bool open;
+    private ElementReference dialog;
+    private IJSObjectReference? module;
+
+    private string DisplayName => user is { IsAdmin: true } ? "Administrator" : user?.Name ?? "";
 
     protected override async Task OnInitializedAsync()
     {
         Session.Changed += OnSessionChanged;
+        Navigation.LocationChanged += OnLocationChanged;
         user = await Session.GetUserAsync();
         loaded = true;
     }
 
+    private void CloseOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+            open = false;
+    }
+
+    private async Task AskToLogOutAsync()
+    {
+        open = false;
+        await (await ModuleAsync()).InvokeVoidAsync("openDialog", dialog);
+    }
+
+    private async Task CancelLogoutAsync() => await (await ModuleAsync()).InvokeVoidAsync("closeDialog", dialog);
+
     private async Task LogoutAsync()
     {
+        await CancelLogoutAsync();
         await Session.SignOutAsync();
         Navigation.NavigateTo("");
+    }
+
+    private async Task<IJSObjectReference> ModuleAsync() =>
+        module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/layout.js?v=2");
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        open = false;
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void OnSessionChanged() => _ = InvokeAsync(async () =>
     {
         user = await Session.GetUserAsync();
+        open = false;
         StateHasChanged();
     });
 
-    public void Dispose() => Session.Changed -= OnSessionChanged;
+    public async ValueTask DisposeAsync()
+    {
+        Session.Changed -= OnSessionChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+        if (module is not null)
+            await module.DisposeAsync();
+    }
 }

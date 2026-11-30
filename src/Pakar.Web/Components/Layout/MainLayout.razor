@@ -4,7 +4,7 @@
 @inject IJSRuntime Js
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
-<header class="app-header" @onkeydown="CloseOnEscape">
+<header class="app-header @(signedIn ? "signed-in" : null)" @onkeydown="CloseOnEscape">
     @if (isAdmin)
     {
         <button type="button" class="menu-button" aria-controls="admin-sidebar"
@@ -22,7 +22,7 @@
     </nav>
     <div class="account"><AccountStatus /></div>
 </header>
-<div class="app-body" @onkeydown="CloseOnEscape">
+<div class="app-body @(signedIn ? "has-mobile-nav" : null)" @onkeydown="CloseOnEscape">
     @if (isAdmin)
     {
         <AdminSidebar Open="menuOpen" OnNavigate="CloseIfNarrowAsync" OnClose="() => menuOpen = false" />
@@ -31,22 +31,34 @@
         <article class="page-body">@Body</article>
     </main>
 </div>
+@if (signedIn)
+{
+    <MobileNav IsAdmin="isAdmin" />
+}
 
 @code {
     private bool isAdmin;
+    private bool signedIn;
     private bool menuOpen;
     private IJSObjectReference? module;
 
     protected override async Task OnInitializedAsync()
     {
         Session.Changed += OnSessionChanged;
-        isAdmin = (await Session.GetUserAsync())?.IsAdmin == true;
+        await ReadSessionAsync();
+    }
+
+    private async Task ReadSessionAsync()
+    {
+        var user = await Session.GetUserAsync();
+        signedIn = user is not null;
+        isAdmin = user?.IsAdmin == true;
     }
 
     // The menu entry is shown only to admins (FR 9). The API still rejects non-admins on its own.
     private void OnSessionChanged() => _ = InvokeAsync(async () =>
     {
-        isAdmin = (await Session.GetUserAsync())?.IsAdmin == true;
+        await ReadSessionAsync();
         if (!isAdmin)
             menuOpen = false;
         StateHasChanged();
@@ -61,7 +73,7 @@
     // On a phone the menu covers the page, so it closes after a choice; beside the page it stays open.
     private async Task CloseIfNarrowAsync()
     {
-        module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/layout.js");
+        module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/layout.js?v=2");
         if (await module.InvokeAsync<bool>("isNarrow"))
             menuOpen = false;
     }

@@ -1,0 +1,30 @@
+@* Two views of one admin page, side by side instead of one below the other. The page renders both panels:
+   <div id="view-first" class="tab-view from-left" role="tabpanel" aria-labelledby="tab-first" hidden="...">
+   so each view keeps what was typed or chosen while the other is shown. *@
+<div class="view-tabs" role="tablist" aria-label="@Label" @onkeydown="MoveAsync">
+    <button type="button" role="tab" id="tab-first" aria-controls="view-first" class="view-tab"
+            aria-selected="@(ShowSecond ? "false" : "true")" @onclick="() => SelectAsync(false)">
+        <strong>@FirstTitle</strong>
+        <span>@FirstText</span>
+    </button>
+    <button type="button" role="tab" id="tab-second" aria-controls="view-second" class="view-tab"
+            aria-selected="@(ShowSecond ? "true" : "false")" @onclick="() => SelectAsync(true)">
+        <strong>@SecondTitle</strong>
+        <span>@SecondText</span>
+    </button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string FirstTitle { get; set; } = "";
+    [Parameter, EditorRequired] public string FirstText { get; set; } = "";
+    [Parameter, EditorRequired] public string SecondTitle { get; set; } = "";
+    [Parameter, EditorRequired] public string SecondText { get; set; } = "";
+    [Parameter] public bool ShowSecond { get; set; }
+    [Parameter] public EventCallback<bool> ShowSecondChanged { get; set; }
+
+    private Task SelectAsync(bool second) => ShowSecondChanged.InvokeAsync(second);
+
+    private Task MoveAsync(KeyboardEventArgs args) =>
+        args.Key is "ArrowRight" or "ArrowLeft" ? SelectAsync(args.Key == "ArrowRight") : Task.CompletedTask;
+}

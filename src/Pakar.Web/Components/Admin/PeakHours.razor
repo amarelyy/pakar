@@ -5,7 +5,7 @@
 
 <section class="admin-panel admin-form-body peak-hours" aria-labelledby="peak-hours-title">
     <header>
-        <h2 id="peak-hours-title" class="admin-section-title">Busy hours</h2>
+        <h2 id="peak-hours-title" class="visually-hidden">Busy hours</h2>
         <p class="peak-note">
             Past hours show recorded history. Coming hours show the estimate of a prototype model (SVR).
             The stored history currently includes simulated data.
@@ -22,31 +22,20 @@
         }
     </div>
 
-    <div class="peak-live" role="status">
-        <span class="peak-live-title">Right now · @LocalNow.ToString("HH:mm", CultureInfo.InvariantCulture) WIB</span>
-        @if (LiveSlots() is { Known: > 0 } now)
-        {
-            <strong>@now.Occupied of @now.Total slots taken</strong>
-            <span>@now.Free free@(now.Unknown > 0 ? $", {now.Unknown} unknown" : "")</span>
-        }
-        else
-        {
-            <strong>No live reading</strong>
-            <span>The video worker is not sending data.</span>
-        }
-    </div>
-
-    <div class="peak-days">
-        <button type="button" class="btn btn-ui btn-sm" disabled="@(date <= FirstDate)"
-                @onclick="() => SelectDateAsync(date.AddDays(-1))">Previous day</button>
-        <label class="visually-hidden" for="peak-date">Date</label>
-        <input id="peak-date" type="date" class="form-control admin-input peak-date" value="@Iso(date)"
-               min="@Iso(FirstDate)" max="@Iso(LastDate)" @onchange="ChangeDateAsync" />
-        <button type="button" class="btn btn-ui btn-sm" disabled="@(date >= LastDate)"
-                @onclick="() => SelectDateAsync(date.AddDays(1))">Next day</button>
-        <button type="button" class="btn btn-ui btn-sm" disabled="@(date == Today)"
-                @onclick="() => SelectDateAsync(Today)">Today</button>
-        <strong>@date.ToString("dddd, dd MMM yyyy", CultureInfo.InvariantCulture)</strong>
+    <div class="peak-day">
+        <div class="peak-clock">
+            <strong>@date.ToString("dddd, dd MMM yyyy", CultureInfo.InvariantCulture)</strong>
+            <span>@(date == Today ? "Today · " : "")now @LocalNow.ToString("HH:mm", CultureInfo.InvariantCulture) WIB</span>
+        </div>
+        <div class="peak-days">
+            <button type="button" class="btn btn-ui btn-sm" aria-label="Previous day" disabled="@(date <= FirstDate)"
+                    @onclick="() => SelectDateAsync(date.AddDays(-1))">&#8249;</button>
+            <label class="visually-hidden" for="peak-date">Date</label>
+            <input id="peak-date" type="date" class="form-control admin-input peak-date" value="@Iso(date)"
+                   min="@Iso(FirstDate)" max="@Iso(LastDate)" @onchange="ChangeDateAsync" />
+            <button type="button" class="btn btn-ui btn-sm" aria-label="Next day" disabled="@(date >= LastDate)"
+                    @onclick="() => SelectDateAsync(date.AddDays(1))">&#8250;</button>
+        </div>
     </div>
 
     @if ((error ?? liveError) is { } message)
@@ -63,15 +52,18 @@
         var cells = Cells();
         var best = cells.Where(cell => cell.Shown is not null).OrderByDescending(cell => cell.Shown).FirstOrDefault();
 
-        <dl class="peak-summary">
-            <div><dt>Busiest hour</dt><dd>@(best is null ? "No data" : $"{Hour(best.Hour)} · {Percent(best.Shown)}")</dd></div>
-            <div><dt>Busy hours (@Percent(BusyRate) or more)</dt><dd>@BusyRanges(cells)</dd></div>
-        </dl>
+        <div class="peak-card">
+        <div class="peak-overview">
+            <dl class="peak-summary">
+                <div><dt>Busiest hour</dt><dd>@(best is null ? "No data" : $"{Hour(best.Hour)} · {Percent(best.Shown)}")</dd></div>
+                <div><dt>Busy hours (@Percent(BusyRate) or more)</dt><dd>@BusyRanges(cells)</dd></div>
+            </dl>
 
-        <div class="peak-legend" aria-hidden="true">
-            <span><i class="peak-key recorded"></i>Recorded</span>
-            <span><i class="peak-key now"></i>Now</span>
-            <span><i class="peak-key predicted"></i>Predicted</span>
+            <div class="peak-legend" aria-hidden="true">
+                <span><i class="peak-key recorded"></i>Recorded</span>
+                <span><i class="peak-key now"></i>Now</span>
+                <span><i class="peak-key predicted"></i>Predicted</span>
+            </div>
         </div>
 
         <div class="peak-chart" role="group" aria-label="Occupancy by hour; select an hour for details">
@@ -93,7 +85,7 @@
             }
         </div>
 
-        var chosen = cells[selectedHour];
+        @{ var chosen = cells[selectedHour]; }
         <div class="peak-detail" aria-live="polite">
             <div class="peak-detail-nav">
                 <button type="button" class="btn btn-ui btn-sm" aria-label="Previous hour" disabled="@(selectedHour == 0)"
@@ -127,6 +119,7 @@
                     }
                 </ul>
             }
+        </div>
         </div>
     }
 </section>

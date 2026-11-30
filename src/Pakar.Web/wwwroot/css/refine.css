@@ -1,62 +1,59 @@
 /*
- * Light visual refinement on top of the PAKAR theme: calmer ground, rounder cards, soft wide shadows,
- * sentence case headings and a dark pill for the current page. Colors, layout and components stay as they are.
- * Loaded last; removing its link in index.html restores the previous look.
+ * Visual refinement on top of the PAKAR theme: white cards on a calm grey ground, generous space, large rounded
+ * shapes, soft wide shadows, ink headings and a dark pill for the current place. Coral is kept for the one action
+ * that matters on a screen. Loaded last; removing its link in index.html restores the previous look.
  */
 :root {
-    --ground: #f2f3f5;
-    --hairline: #e8ebef;
+    --ground: #f3f4f6;
+    --hairline: #eaecf0;
+    --field: #f3f4f6;
 
-    --radius-sm: 12px;
-    --radius: 18px;
-    --radius-lg: 24px;
-    --shadow-sm: 0 6px 18px rgba(36, 48, 59, .05);
-    --shadow: 0 10px 28px rgba(36, 48, 59, .09);
+    --radius-sm: 14px;
+    --radius: 20px;
+    --radius-lg: 28px;
+    --shadow-sm: 0 4px 16px rgba(36, 48, 59, .05);
+    --shadow: 0 12px 32px rgba(36, 48, 59, .09);
     --shadow-lg: 0 24px 60px rgba(36, 48, 59, .13);
 }
 
-/* Headings and buttons read as normal sentences. Small labels stay uppercase. */
-.parking-page .parking-heading h1,
-.admin-hero h1,
-.auth-card-head h1 {
-    text-transform: none;
-    letter-spacing: -.02em;
+/* Header: quiet, with the current page as the only filled item. */
+.app-header {
+    min-height: 72px;
+    box-shadow: 0 1px 0 var(--hairline);
 }
 
-.parking-page .zone-list-heading h2 {
-    text-transform: none;
-    letter-spacing: -.01em;
-    font-size: 1rem;
-}
-
-.btn-ui.btn-ui-primary,
-.auth-card-body .btn-primary,
-.app-header .btn-ui.btn-ui-quiet,
-.parking-page .panel-tab {
+/* Three classes, to win over the component styles of the header. */
+.app-header .header-nav .btn-ui.btn-ui-quiet,
+.app-header .account .btn-ui.btn-ui-quiet {
+    --bs-btn-border-color: transparent;
+    --bs-btn-disabled-border-color: transparent;
+    border-radius: 999px;
+    padding: .55rem 1.1rem;
     text-transform: none;
     letter-spacing: 0;
+    font-size: .875rem;
 }
 
-.btn-ui.btn-ui-primary {
-    box-shadow: 0 8px 18px rgba(236, 74, 90, .22);
-}
-
-/* The current page and tab: a dark pill. */
-.app-header .header-nav .btn-ui.active,
-.app-header .account .btn-ui.active {
+.app-header .header-nav .btn-ui.btn-ui-quiet.active,
+.app-header .account .btn-ui.btn-ui-quiet.active {
     --bs-btn-color: #fff;
     --bs-btn-hover-color: #fff;
-    border-radius: 999px;
     background: var(--ink);
     color: #fff;
 }
 
-.app-header .btn-ui-quiet {
-    border-radius: 999px;
+.app-body .admin-sidebar {
+    top: 72px;
+    height: calc(100vh - 72px);
+}
+
+.app-body .admin-sidebar .eyebrow {
+    display: none;
 }
 
 .app-body .admin-sidebar .side-link {
-    border-radius: var(--radius-sm);
+    padding-block: .75rem;
+    border-radius: 999px;
 }
 
 .app-body .admin-sidebar .side-link.active {
@@ -65,8 +62,77 @@
     box-shadow: 0 8px 18px rgba(36, 48, 59, .18);
 }
 
+@media (max-width: 900px) {
+    .app-body .admin-sidebar {
+        top: 0;
+        height: 100%;
+    }
+}
+
+/* Buttons and fields. */
+.btn-ui {
+    --bs-btn-border-radius: 999px;
+    --bs-btn-border-color: var(--hairline);
+}
+
+.btn-ui.btn-ui-primary,
+.auth-card-body .btn-primary {
+    border-radius: 999px;
+    text-transform: none;
+    letter-spacing: 0;
+    box-shadow: 0 8px 18px rgba(236, 74, 90, .22);
+}
+
+.form-control,
+.form-select,
+.parking-page .parking-search .form-control,
+.parking-page .parking-search .form-select {
+    border-color: transparent;
+    background-color: var(--field);
+    box-shadow: none;
+}
+
+.parking-page .parking-search .input-unit span {
+    background: transparent;
+}
+
+/* Map page: the coral band stays; its heading reads as a sentence. */
+.parking-page .parking-heading h1 {
+    letter-spacing: -.025em;
+    text-transform: none;
+}
+
+.parking-page .parking-workspace {
+    box-shadow: var(--shadow-lg);
+}
+
+.parking-page .parking-search {
+    background: var(--card);
+    border-bottom: 0;
+}
+
+.parking-page .parking-search > label,
+.parking-page .filter-row label {
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: .78rem;
+    color: var(--ink-soft);
+}
+
+.parking-page .panel-tabs {
+    gap: 4px;
+    margin: 14px 16px 0;
+    padding: 4px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--field);
+}
+
 .parking-page .panel-tab {
     border-radius: 999px;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: .85rem;
 }
 
 .parking-page .panel-tab.active {
@@ -74,7 +140,63 @@
     color: #fff;
 }
 
-/* Cards float on soft shadows instead of drawn borders. */
+.parking-page .zone-list-heading h2 {
+    font-size: 1.05rem;
+    letter-spacing: -.01em;
+    text-transform: none;
+}
+
+.parking-page .zone-card {
+    margin-bottom: 14px;
+    padding: 18px;
+    border-color: var(--hairline);
+    box-shadow: none;
+}
+
+.parking-page .zone-card::before {
+    display: none;
+}
+
+.parking-page .zone-card:hover {
+    border-color: transparent;
+    box-shadow: var(--shadow);
+}
+
+.parking-page .zone-card.selected {
+    border-color: transparent;
+    box-shadow: var(--shadow-lg);
+}
+
+.parking-page .zone-detail {
+    border-top: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+}
+
+.parking-page .zone-detail .eyebrow {
+    color: var(--muted);
+    letter-spacing: .02em;
+    text-transform: none;
+}
+
+/* Admin pages. */
+/* The dark admin band stays; its heading reads as a sentence, like the map page. */
+.admin-hero h1 {
+    letter-spacing: -.025em;
+    text-transform: none;
+}
+
+.admin-tiles {
+    gap: 1.25rem;
+}
+
+.admin-tile {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+    padding: 1.5rem;
+}
+
 .admin-panel,
 .admin-tile,
 .card {
@@ -82,30 +204,44 @@
     box-shadow: var(--shadow-sm);
 }
 
-.admin-tile {
-    padding-block: 1.25rem;
-}
-
-.admin-tile-icon {
-    border-radius: var(--radius-sm);
-}
-
-.parking-page .zone-card {
-    margin-bottom: 12px;
-    border-color: var(--hairline);
-    box-shadow: var(--shadow-sm);
-}
-
-.parking-page .zone-card.selected {
+.admin-tile:hover {
     border-color: transparent;
     box-shadow: var(--shadow);
 }
 
-.parking-page .parking-workspace,
-.parking-page .zone-detail {
-    box-shadow: var(--shadow-lg);
+.admin-tile-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: var(--radius-sm);
 }
 
-.parking-page .zone-detail {
-    border-radius: var(--radius-lg);
+.admin-tile-arrow {
+    display: none;
+}
+
+.admin-table thead th {
+    letter-spacing: .02em;
+    text-transform: none;
+    font-size: .8rem;
+}
+
+/* Sign-in and password cards. */
+.auth-card-head {
+    background: var(--card);
+    color: var(--ink);
+    padding-bottom: 0;
+}
+
+.auth-card-head::after {
+    display: none;
+}
+
+.auth-card-head h1 {
+    color: var(--ink);
+    letter-spacing: -.02em;
+    text-transform: none;
+}
+
+.auth-card-head p {
+    color: var(--muted);
 }

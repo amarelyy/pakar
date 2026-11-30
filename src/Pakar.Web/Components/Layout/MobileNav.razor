@@ -1,0 +1,35 @@
+@using Pakar.Web.Components.Admin
+@* Phones: the main places in a bar within reach of the thumb. Guests only have the map, so they get no bar. *@
+<nav class="mobile-nav" aria-label="Quick navigation">
+    <NavLink class="mobile-link" href="" Match="NavLinkMatch.All">
+        <AdminIcon Path="@MapIcon" Size="20" /><span>Map</span>
+    </NavLink>
+    @if (IsAdmin)
+    {
+        <NavLink class="mobile-link" href="admin" Match="NavLinkMatch.All">
+            <AdminIcon Path="@HomeIcon" Size="20" /><span>Admin</span>
+        </NavLink>
+        <NavLink class="mobile-link" href="admin/zones">
+            <AdminIcon Path="@ZonesIcon" Size="20" /><span>Zones</span>
+        </NavLink>
+        <NavLink class="mobile-link" href="admin/analytics">
+            <AdminIcon Path="@ChartIcon" Size="20" /><span>Analytics</span>
+        </NavLink>
+    }
+    else
+    {
+        <NavLink class="mobile-link" href="reports">
+            <AdminIcon Path="@ReportIcon" Size="20" /><span>My reports</span>
+        </NavLink>
+    }
+</nav>
+
+@code {
+    private const string MapIcon = "<path d=\"m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z\"/><path d=\"M9 3v15M15 6v15\"/>";
+    private const string HomeIcon = "<path d=\"M3 11 12 4l9 7\"/><path d=\"M5 10v10h14V10\"/>";
+    private const string ReportIcon = "<path d=\"M4 4h16v12H8l-4 4z\"/><path d=\"M9 9h6M9 12h4\"/>";
+    private static string ZonesIcon => AdminMenu.Pages.First(page => page.Href == "admin/zones").Icon;
+    private static string ChartIcon => AdminMenu.Pages.First(page => page.Href == "admin/analytics").Icon;
+
+    [Parameter] public bool IsAdmin { get; set; }
+}

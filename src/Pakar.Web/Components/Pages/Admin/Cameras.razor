@@ -15,10 +15,15 @@
         <p class="notice success" role="status">@info</p>
     }
 
+    <ViewTabs Label="Camera views" @bind-ShowSecond="showForm"
+              FirstTitle="All cameras" FirstText="@($"{rows.Count} saved · edit or remove")"
+              SecondTitle="@(editingId is null ? "Add a camera" : "Edit camera")" SecondText="Name, zone and video file" />
+
+    <div id="view-second" class="tab-view from-right" role="tabpanel" aria-labelledby="tab-second" hidden="@(!showForm)">
     <form class="admin-panel admin-form" aria-labelledby="camera-form-title"
           @onsubmit="SaveAsync" @onsubmit:preventDefault>
         <div class="admin-form-body">
-            <h2 id="camera-form-title" class="admin-section-title">@(editingId is null ? "Add a camera" : "Edit camera")</h2>
+            <h2 id="camera-form-title" class="visually-hidden">@(editingId is null ? "Add a camera" : "Edit camera")</h2>
 
             @if (error is not null)
             {
@@ -83,8 +88,9 @@
             </div>
         </div>
     </form>
+    </div>
 
-    <h2 class="admin-section-title">All cameras</h2>
+    <div id="view-first" class="tab-view from-left" role="tabpanel" aria-labelledby="tab-first" hidden="@showForm">
     @if (loading)
     {
         <p role="status">Loading cameras...</p>
@@ -164,6 +170,7 @@
             </table>
         </AdminTableRegion>
     }
+    </div>
 </AdminOnly>
 
 @code {
@@ -173,6 +180,7 @@
     private List<ZoneOption> zones = new();
     private CameraForm form = new();
     private Guid? editingId;
+    private bool showForm;
     private Guid? confirmDeleteId;
     private bool loading = true;
     private bool saving;
@@ -253,6 +261,7 @@
 
         info = wasEdit ? "Camera updated." : "Camera added.";
         ResetForm();
+        showForm = false;
         await LoadAsync();
     }
 
@@ -266,6 +275,8 @@
         if (!result.Ok)
         {
             error = result.Error;
+            // The message is shown with the form.
+            showForm = true;
             return;
         }
 
@@ -277,6 +288,7 @@
     private void StartEdit(CameraRow row)
     {
         editingId = row.Id;
+        showForm = true;
         error = null;
         info = null;
         form = new CameraForm { Name = row.Name, ZoneId = row.ZoneId, VideoFile = row.VideoFile };
@@ -287,6 +299,7 @@
     {
         error = null;
         ResetForm();
+        showForm = false;
     }
 
     private void ResetForm()

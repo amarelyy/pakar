@@ -18,10 +18,15 @@
         <p class="notice success" role="status">@info</p>
     }
 
+    <ViewTabs Label="Zone views" @bind-ShowSecond="showForm"
+              FirstTitle="All zones" FirstText="@($"{rows.Count} saved · edit or remove")"
+              SecondTitle="@(editingId is null ? "Add a zone" : "Edit zone")" SecondText="Name, capacity and map area" />
+
+    <div id="view-second" class="tab-view from-right" role="tabpanel" aria-labelledby="tab-second" hidden="@(!showForm)">
     <form class="admin-panel admin-form" aria-labelledby="zone-form-title" novalidate
           @onsubmit="SaveAsync" @onsubmit:preventDefault>
         <div class="admin-form-body">
-            <h2 id="zone-form-title" class="admin-section-title">@(editingId is null ? "Add a zone" : "Edit zone")</h2>
+            <h2 id="zone-form-title" class="visually-hidden">@(editingId is null ? "Add a zone" : "Edit zone")</h2>
 
             @if (error is not null)
             {
@@ -120,8 +125,9 @@
             </div>
         </div>
     </form>
+    </div>
 
-    <h2 class="admin-section-title">All zones</h2>
+    <div id="view-first" class="tab-view from-left" role="tabpanel" aria-labelledby="tab-first" hidden="@showForm">
     @if (overrideListError is not null)
     {
         <div class="notice warning" role="alert">
@@ -259,6 +265,7 @@
             </table>
         </AdminTableRegion>
     }
+    </div>
 </AdminOnly>
 
 @code {
@@ -267,6 +274,7 @@
     private List<ZoneRow> rows = new();
     private ZoneForm form = new();
     private Guid? editingId;
+    private bool showForm;
     private Guid? confirmDeleteId;
     private bool loading = true;
     private bool saving;
@@ -420,6 +428,7 @@
 
         info = wasEdit ? "Zone updated." : "Zone added.";
         ResetForm();
+        showForm = false;
         await LoadAsync();
     }
 
@@ -433,6 +442,8 @@
         if (!result.Ok)
         {
             error = result.Error;
+            // The message is shown with the form.
+            showForm = true;
             return;
         }
 
@@ -443,6 +454,7 @@
     private void StartEdit(ZoneRow row)
     {
         editingId = row.Id;
+        showForm = true;
         error = null;
         info = null;
         form = new ZoneForm { Name = row.Name, Description = row.Description ?? "", TotalCapacity = row.TotalCapacity };
@@ -461,6 +473,7 @@
     {
         error = null;
         ResetForm();
+        showForm = false;
     }
 
     private void ResetForm()

@@ -25,6 +25,12 @@
     }
     else
     {
+        <ViewTabs Label="Analytics views" @bind-ShowSecond="showForecast"
+                  FirstTitle="Occupancy history" FirstText="What was recorded per zone"
+                  SecondTitle="Busy hours and prediction" SecondText="Past hours and what comes next" />
+
+        @* Both views stay rendered, so each keeps its filters while the other is shown. *@
+        <div id="view-first" class="tab-view from-left" role="tabpanel" aria-labelledby="tab-first" hidden="@showForecast">
         <form class="admin-panel admin-form analytics-filters" @onsubmit="LoadHistoryAsync" @onsubmit:preventDefault>
             <fieldset class="admin-form-body" disabled="@loadingHistory">
                 <div>
@@ -138,7 +144,11 @@
             </section>
         }
 
-        <PeakHours />
+        </div>
+
+        <div id="view-second" class="tab-view from-right" role="tabpanel" aria-labelledby="tab-second" hidden="@(!showForecast)">
+            <PeakHours />
+        </div>
     }
 </AdminOnly>
 
@@ -147,6 +157,7 @@
 
     private List<ZoneAdminDto> zones = [];
     private Guid zoneId;
+    private bool showForecast;
     private string bucket = "hour";
     private bool loadingZones = true;
     private bool loadingHistory;

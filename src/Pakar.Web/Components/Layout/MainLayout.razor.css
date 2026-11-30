@@ -7,9 +7,7 @@
     gap: clamp(.75rem, 3vw, 2rem);
     min-height: 68px;
     padding: 0 2rem;
-    background: rgba(255, 255, 255, .96);
-    backdrop-filter: saturate(1.4) blur(8px);
-    border-top: 4px solid var(--brand);
+    background: var(--card);
     box-shadow: 0 1px 0 var(--hairline), 0 4px 16px rgba(36, 48, 59, .05);
 }
 
@@ -123,34 +121,6 @@
     margin-left: auto;
 }
 
-.account ::deep .account-name {
-    display: inline-flex;
-    align-items: center;
-    gap: .5rem;
-    max-width: 30ch;
-    margin-inline-end: .5rem;
-    overflow: hidden;
-    color: var(--muted);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.account ::deep .account-name strong {
-    color: var(--ink);
-}
-
-.account ::deep .account-role {
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: var(--sky-soft);
-    color: var(--sky-strong);
-    font-family: var(--font-display);
-    font-size: .65rem;
-    font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-}
-
 .skip-link {
     position: fixed;
     z-index: 2000;
@@ -182,20 +152,15 @@
         margin-right: -.5rem;
     }
 
-    .account {
-        flex: 1 1 auto;
-    }
 }
 
-@media (max-width: 600px) {
-    .account:not(:empty) {
-        flex-basis: 100%;
-        flex-wrap: wrap;
-        padding-top: .375rem;
-        border-top: 1px solid var(--hairline);
+@media (max-width: 700px) {
+    /* The bar at the bottom takes over; keep the page clear of it. */
+    .app-header.signed-in .header-nav {
+        display: none;
     }
 
-    .account ::deep .account-name {
-        margin-inline-end: auto;
+    .app-body.has-mobile-nav {
+        padding-bottom: 88px;
     }
 }

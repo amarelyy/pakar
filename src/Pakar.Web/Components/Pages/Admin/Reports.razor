@@ -26,22 +26,24 @@
 
     <div class="row g-3">
         <section class="@(selected is null ? "col-12" : "col-12 col-lg-7")" aria-label="Report list">
-            <div class="admin-panel admin-toolbar">
-                <label for="report-filter" class="admin-label">Report status</label>
-                <div class="admin-inline gap-3">
-                    <select id="report-filter" class="form-select admin-input admin-report-filter"
-                            @bind="filter" @bind:after="FilterAsync" disabled="@busy">
-                        <option value="">All statuses</option>
-                        <option value="PendingReview">Pending review</option>
-                        <option value="Resolved">Resolved</option>
-                        <option value="Dismissed">Dismissed</option>
-                    </select>
-                    @if (queue is not null)
-                    {
-                        <span class="admin-report-count" role="status">@queue.TotalCount @(queue.TotalCount == 1 ? "report" : "reports")</span>
-                    }
-                </div>
+            <div class="view-tabs report-tabs" role="tablist" aria-label="Report status" @onkeydown="MoveFilterAsync">
+                @foreach (var option in Filters)
+                {
+                    <button type="button" role="tab" id="@TabId(option.Value)" class="view-tab" aria-controls="report-view"
+                            aria-selected="@(filter == option.Value ? "true" : "false")" disabled="@busy"
+                            @onclick="() => ChooseFilterAsync(option.Value)">
+                        <strong>@option.Title</strong>
+                        <span>@option.Text</span>
+                    </button>
+                }
             </div>
+            @* A new key for each status, so its list slides in from the side it was chosen on. *@
+            <div id="report-view" @key="filter" class="tab-view @(fromRight ? "from-right" : "from-left")"
+                 role="tabpanel" aria-labelledby="@TabId(filter)">
+            @if (queue is not null)
+            {
+                <p class="admin-report-count" role="status">@queue.TotalCount @(queue.TotalCount == 1 ? "report" : "reports")</p>
+            }
             @if (busy && queue is null)
             {
                 <p role="status">Loading reports…</p>
@@ -90,6 +92,7 @@
                     </div>
                 }
             }
+            </div>
         </section>
 
         @if (selected is { } current)
@@ -145,7 +148,16 @@
 </AdminOnly>
 
 @code {
+    private static readonly (string Value, string Title, string Text)[] Filters =
+    [
+        ("", "All", "Every report"),
+        ("PendingReview", "Pending review", "Waiting for a decision"),
+        ("Resolved", "Resolved", "Accepted and handled"),
+        ("Dismissed", "Dismissed", "Closed without change")
+    ];
+
     private string filter = "PendingReview";
+    private bool fromRight;
     private string decision = "";
     private string note = "";
     private string? queueError, reviewError;
@@ -176,8 +188,26 @@
         return LoadAsync(queue?.Page ?? 1);
     }
 
-    private Task FilterAsync()
+    private static string TabId(string value) => value.Length == 0 ? "report-tab-all" : $"report-tab-{value}";
+
+    private int FilterIndex => Array.FindIndex(Filters, option => option.Value == filter);
+
+    private Task MoveFilterAsync(KeyboardEventArgs args)
     {
+        var step = args.Key switch { "ArrowRight" => 1, "ArrowLeft" => -1, _ => 0 };
+        var next = FilterIndex + step;
+        return step != 0 && next >= 0 && next < Filters.Length
+            ? ChooseFilterAsync(Filters[next].Value)
+            : Task.CompletedTask;
+    }
+
+    private Task ChooseFilterAsync(string value)
+    {
+        if (busy || value == filter)
+            return Task.CompletedTask;
+
+        fromRight = Array.FindIndex(Filters, option => option.Value == value) > FilterIndex;
+        filter = value;
         CloseReport();
         success = false;
         queue = null;

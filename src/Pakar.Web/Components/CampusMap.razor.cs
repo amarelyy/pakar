@@ -231,12 +231,7 @@ public partial class CampusMap : IAsyncDisposable
         StateHasChanged();
         if (mapReady)
         {
-            var zones = results.Select(result => result.Zone).Select(zone => new
-            {
-                zone.Id, zone.Name, zone.Status, zone.AvailableSpots, zone.UnknownSpots, zone.Spots, zone.MapArea, zone.IsDemo,
-                WaitingForSource = state.IsWaitingForSource(zone),
-                Stale = state.IsStale(zone, now)
-            }).ToArray();
+            var zones = results.Select(result => CampusMapZone.Create(result.Zone, state, now)).ToArray();
             await JS.InvokeVoidAsync("campusMap.renderZones", zones, selectedId?.ToString());
             if (fitResults)
                 await JS.InvokeVoidAsync("campusMap.fit");

@@ -1,28 +1,7 @@
-// Leaflet renders the geography. Blazor owns selection, availability and realtime state.
+// Blazor prepares zone markers. Leaflet owns map rendering and interactions.
 window.campusMap = (() => {
-    const colors = { available: '#149e64', almost_full: '#f0a20f', full: '#d8283c', unknown: '#9aa5b1' };
-    const departmentCodes = { TK: 'DTK', TMI: 'DTMI', TETI: 'DTETI', TNTF: 'DTNTF' };
-    let campusBounds;
     let map, zonesLayer, spotsLayer, reference, resizeObserver, selected;
     let zones = [];
-
-    function hasLocation(spot) {
-        return Number.isFinite(spot.latitude) && Number.isFinite(spot.longitude) &&
-            campusBounds.contains([spot.latitude, spot.longitude]);
-    }
-
-    function points(zone) {
-        return zone.spots.filter(hasLocation).map(spot => [spot.latitude, spot.longitude]);
-    }
-
-    function areaCoordinates(zone) {
-        return zone.mapArea?.points.map(point => [point.latitude, point.longitude]) ?? [];
-    }
-
-    function zoneCoordinates(zone) {
-        const area = areaCoordinates(zone);
-        return area.length >= 3 ? area : points(zone);
-    }
 
     function zoneBounds(coordinates) {
         const bounds = L.latLngBounds(coordinates);
@@ -59,7 +38,6 @@ window.campusMap = (() => {
         dispose();
         reference = dotnet;
         map = createMap(id, bounds);
-        campusBounds = map.options.maxBounds;
         zonesLayer = L.layerGroup().addTo(map);
         spotsLayer = L.layerGroup().addTo(map);
         resizeObserver = new ResizeObserver(() => {
@@ -73,22 +51,17 @@ window.campusMap = (() => {
         map.on('moveend', placeZoneLabels);
     }
 
-    function zoneLabel(zone, color) {
+    function zoneLabel(zone) {
         const label = document.createElement('span');
         const count = document.createElement('strong');
         const description = document.createElement('span');
         const name = document.createElement('small');
-        count.textContent = zone.waitingForSource ? '—' : zone.availableSpots;
-        description.textContent = zone.waitingForSource ? '' : ' free';
-        const note = zone.isDemo ? ' · demo data' : zone.waitingForSource ? ' · waiting for first update'
-            : zone.stale ? ' · stale data'
-            : zone.unknownSpots > 0 ? ' · ' + zone.unknownSpots + ' with unknown status' : '';
-        const prefix = zone.spots[0]?.name.split('-')[0];
-        const shortName = zone.name.startsWith('Teknik ') ? departmentCodes[prefix] : undefined;
-        name.textContent = zone.mapArea?.label ?? shortName ?? zone.name;
-        label.title = zone.name + note;
+        count.textContent = zone.count;
+        description.textContent = zone.description;
+        name.textContent = zone.label;
+        label.title = zone.title;
         label.append(count, description, name);
-        label.style.setProperty('--badge-color', color);
+        label.style.setProperty('--badge-color', zone.color);
         return label;
     }
 
@@ -100,10 +73,8 @@ window.campusMap = (() => {
         zonesLayer.clearLayers();
 
         for (const zone of zones) {
-            const coordinates = zoneCoordinates(zone);
+            const { coordinates, color } = zone;
             if (coordinates.length === 0) continue;
-
-            const color = zone.stale ? colors.unknown : (colors[zone.status] || colors.unknown);
             const isSelected = zone.id === selected;
             const options = {
                 color: isSelected ? '#1d9ad6' : color,
@@ -112,10 +83,10 @@ window.campusMap = (() => {
                 fillOpacity: zone.stale ? .1 : isSelected ? .3 : .22,
                 dashArray: zone.stale ? '4 4' : undefined
             };
-            const shape = zone.mapArea?.points.length >= 3
+            const shape = zone.isPolygon
                 ? L.polygon(coordinates, options)
                 : L.rectangle(zoneBounds(coordinates), options);
-            shape.bindTooltip(zoneLabel(zone, color), {
+            shape.bindTooltip(zoneLabel(zone), {
                 permanent: true, direction: 'center', className: 'zone-badge', interactive: true, opacity: 1
             });
             const select = () => reference?.invokeMethodAsync('SelectFromMap', zone.id);
@@ -170,22 +141,18 @@ window.campusMap = (() => {
         for (const zone of zones) {
             if (zone.id !== selected && map.getZoom() < 19) continue;
 
-            for (const spot of zone.spots.filter(hasLocation)) {
-                const spotColor = { occupied: colors.full, available: colors.available };
-                const fillColor = zone.stale ? colors.unknown : (spotColor[spot.observedStatus] || colors.unknown);
+            for (const spot of zone.spots) {
                 const label = document.createElement('span');
-                const labels = { occupied: 'Occupied', available: 'Free' };
-                const status = zone.waitingForSource ? 'Unknown' : (labels[spot.observedStatus] || 'Unknown');
-                label.textContent = spot.name + ': ' + status;
-                L.circleMarker([spot.latitude, spot.longitude], {
-                    radius: 5, weight: 2, color: '#fff', fillColor, fillOpacity: 1
+                label.textContent = spot.label;
+                L.circleMarker(spot.location, {
+                    radius: 5, weight: 2, color: '#fff', fillColor: spot.color, fillOpacity: 1
                 }).bindTooltip(label).addTo(spotsLayer);
             }
         }
     }
 
     function fit() {
-        const coordinates = zones.flatMap(zoneCoordinates);
+        const coordinates = zones.flatMap(zone => zone.coordinates);
         if (!map || !coordinates.length) return;
         const padding = map.getSize().x < 600 ? [45, 28] : [65, 45];
         map.fitBounds(coordinates, { padding, maxZoom: 18, animate: false });
@@ -194,7 +161,7 @@ window.campusMap = (() => {
     function focusZone(id) {
         const zone = zones.find(candidate => candidate.id === id);
         if (!zone) return;
-        const coordinates = zoneCoordinates(zone);
+        const coordinates = zone.coordinates;
         if (coordinates.length) map.fitBounds(coordinates, { padding: [40, 40], maxZoom: 19, animate: false });
     }
 

@@ -1,11 +1,11 @@
 const editors = new WeakMap();
 
-export function mount(element, status, bounds, initialPoints, maxPoints) {
+export function mount(element, bounds, initialPoints, maxPoints, reference) {
     const map = campusMap.createMap(element, bounds, { doubleClickZoom: false });
     const area = L.polygon([], { color: '#1f4fd8', interactive: false }).addTo(map);
     const corners = L.layerGroup().addTo(map);
     const points = initialPoints.map(point => L.latLng(point.latitude, point.longitude));
-    const editor = { map, status, area, corners, points, maxPoints };
+    const editor = { map, area, corners, points, maxPoints, reference };
     editors.set(element, editor);
 
     map.on('click', event => add(editor, event.latlng));
@@ -20,6 +20,7 @@ function add(editor, point) {
 
     editor.points.push(point);
     render(editor);
+    return notifyPointCount(editor);
 }
 
 function render(editor) {
@@ -46,25 +47,29 @@ function render(editor) {
             editor.area.setLatLngs(editor.points);
         });
     });
+}
 
-    editor.status.textContent = editor.points.length + ' / ' + editor.maxPoints + ' points';
+function notifyPointCount(editor) {
+    return editor.reference.invokeMethodAsync('SetPointCount', editor.points.length);
 }
 
 export function addAtCenter(element) {
     const editor = editors.get(element);
-    add(editor, editor.map.getCenter());
+    return add(editor, editor.map.getCenter());
 }
 
 export function undo(element) {
     const editor = editors.get(element);
     editor.points.pop();
     render(editor);
+    return notifyPointCount(editor);
 }
 
 export function clear(element) {
     const editor = editors.get(element);
     editor.points.length = 0;
     render(editor);
+    return notifyPointCount(editor);
 }
 
 export function read(element) {

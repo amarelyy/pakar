@@ -18,7 +18,7 @@
             <button type="button" class="btn btn-ui btn-sm" disabled="@(module is null)" @onclick='() => ChangeAsync("addAtCenter")'>Add point at center</button>
             <button type="button" class="btn btn-ui btn-sm" disabled="@(module is null)" @onclick='() => ChangeAsync("undo")'>Undo last point</button>
             <button type="button" class="btn btn-ui btn-ui-danger btn-sm" disabled="@(module is null)" @onclick='() => ChangeAsync("clear")'>Clear boundary</button>
-            <span role="status" @ref="pointStatus"></span>
+            <span role="status">@(pointCount is int count ? $"{count} / {ZoneMapAreaRules.MaxPoints} points" : "")</span>
         </div>
         <label for="zone-map-label" class="admin-label">Short label on the map <span>(optional)</span></label>
         <input id="zone-map-label" class="form-control admin-input" maxlength="@ZoneMapAreaRules.MaxLabelLength" placeholder="e.g. DTSL" @bind="label" @bind:event="oninput" />
@@ -28,8 +28,10 @@
 @code {
     [Parameter] public ZoneMapAreaDto? ExistingArea { get; set; }
 
-    private ElementReference surface, pointStatus;
+    private ElementReference surface;
     private IJSObjectReference? module;
+    private DotNetObjectReference<ZoneMapEditor>? reference;
+    private int? pointCount;
     private string? label;
     private bool loadFailed;
 
@@ -41,9 +43,12 @@
         label = ExistingArea?.Label;
         try
         {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/ZoneMapEditor.js");
-            await module.InvokeVoidAsync("mount", surface, pointStatus, ZoneMapAreaRules.CampusBounds,
-                ExistingArea?.Points ?? [], ZoneMapAreaRules.MaxPoints);
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/ZoneMapEditor.js?v=2");
+            var points = ExistingArea?.Points ?? [];
+            reference = DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("mount", surface, ZoneMapAreaRules.CampusBounds,
+                points, ZoneMapAreaRules.MaxPoints, reference);
+            pointCount = points.Length;
         }
         catch (JSException)
         {
@@ -56,6 +61,13 @@
         ? null
         : new ZoneMapAreaDto(await module.InvokeAsync<ZoneMapPoint[]>("read", surface), label);
 
+    [JSInvokable]
+    public Task SetPointCount(int count) => InvokeAsync(() =>
+    {
+        pointCount = count;
+        StateHasChanged();
+    });
+
     private async Task ChangeAsync(string action)
     {
         if (module is not null)
@@ -64,10 +76,17 @@
 
     public async ValueTask DisposeAsync()
     {
-        if (module is not null)
+        try
         {
-            await module.InvokeVoidAsync("unmount", surface);
-            await module.DisposeAsync();
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("unmount", surface);
+                await module.DisposeAsync();
+            }
+        }
+        finally
+        {
+            reference?.Dispose();
         }
     }
 }

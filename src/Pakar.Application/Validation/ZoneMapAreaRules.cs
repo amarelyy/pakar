@@ -14,6 +14,9 @@ public static class ZoneMapAreaRules
 
     public static double[][] CampusBounds => [[South, West], [North, East]];
 
+    public static bool Contains(double latitude, double longitude) =>
+        latitude is >= South and <= North && longitude is >= West and <= East;
+
     public static string? Validate(ZoneMapAreaDto area)
     {
         if (area.Points is null)
@@ -26,9 +29,7 @@ public static class ZoneMapAreaRules
             return $"Use at most {MaxLabelLength} characters for the map label.";
 
         var points = area.Points;
-        if (points.Any(point => point is null ||
-            !(point.Latitude >= South && point.Latitude <= North &&
-              point.Longitude >= West && point.Longitude <= East)))
+        if (points.Any(point => point is null || !Contains(point.Latitude, point.Longitude)))
             return "Place every point inside the campus map.";
         if (points.Distinct().Count() != points.Length)
             return "Use a different location for each boundary point.";

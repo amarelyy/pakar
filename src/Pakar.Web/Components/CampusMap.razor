@@ -95,6 +95,9 @@
                         }
                     </div>
                 </form>
+                <div class="splitter splitter-height" data-split="height" role="separator" tabindex="0"
+                     aria-orientation="horizontal" aria-label="Resize the search form and the zone list"
+                     title="Drag up or down. Double-click to reset."></div>
                 <div class="zone-list-heading">
                     <h2>@(appliedSearch.Building is { } destination ? $"Zones near {destination.Code}" : appliedSearch.IsFiltered ? "Filtered zones" : "Parking zones")</h2>
                     <span role="status">@results.Count @(results.Count == 1 ? "zone" : "zones")</span>
@@ -170,6 +173,9 @@
             <div class="panel-view" role="tabpanel" id="panel-plan" aria-labelledby="tab-plan" hidden="@(!planning)">
                 <ParkingForecast OnSelectZone="SelectAlternativeAsync" />
             </div>
+            <div class="splitter splitter-width" data-split="width" role="separator" tabindex="0"
+                 aria-orientation="vertical" aria-label="Resize the parking panel"
+                 title="Drag left or right. Double-click to reset."></div>
         </section>
 
         <section class="map-panel" aria-label="Parking map for the UGM Faculty of Engineering">

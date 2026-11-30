@@ -245,3 +245,92 @@
 .auth-card-head p {
     color: var(--muted);
 }
+
+/* Drag bars of the map panel (js/splitter.js). Wide screens only: on a phone the panel is already full width. */
+.parking-page .splitter {
+    display: none;
+}
+
+@media (min-width: 701px) {
+    .parking-page .parking-workspace {
+        grid-template-columns: var(--panel-width, 380px) minmax(0, 1fr);
+    }
+
+    .parking-page .parking-panel {
+        position: relative;
+        min-width: 0;
+    }
+
+    .parking-page .splitter {
+        display: block;
+        flex: 0 0 auto;
+        touch-action: none;
+    }
+
+    /* A grip in the middle shows that the bar can be dragged. */
+    .parking-page .splitter::after {
+        content: "";
+        display: block;
+        border-radius: 999px;
+        background: #c5ccd4;
+        transition: background-color .15s;
+    }
+
+    .parking-page .splitter:hover::after,
+    .parking-page .splitter:focus-visible::after,
+    .parking-page .splitter.dragging::after {
+        background: var(--brand);
+    }
+
+    .parking-page .splitter:focus-visible {
+        outline: none;
+    }
+
+    .parking-page .splitter-width {
+        position: absolute;
+        z-index: 600;
+        inset: 0 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 12px;
+        cursor: col-resize;
+    }
+
+    .parking-page .splitter-width::after {
+        width: 4px;
+        height: 48px;
+    }
+
+    .parking-page .splitter-height {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 14px;
+        border-block: 1px solid var(--hairline);
+        cursor: row-resize;
+    }
+
+    .parking-page .splitter-height::after {
+        width: 48px;
+        height: 4px;
+    }
+
+    .parking-page #panel-now .parking-search {
+        flex: 0 0 auto;
+        height: var(--search-height, auto);
+        max-height: calc(100% - 220px);
+        overflow-y: auto;
+    }
+
+    .parking-page #panel-now .zone-list {
+        min-height: 0;
+    }
+}
+
+@media (min-width: 701px) and (max-width: 1000px) {
+    .parking-page .parking-workspace {
+        grid-template-columns: var(--panel-width, 330px) minmax(0, 1fr);
+    }
+}
+

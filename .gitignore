@@ -93,6 +93,10 @@ node_modules/
 src/Pakar.Web/wwwroot/models/*
 src/Pakar.Web/wwwroot/videos/*
 !src/Pakar.Web/wwwroot/models/.gitkeep
+# The slot model is shared through git, so browser detection works right after a pull.
+!src/Pakar.Web/wwwroot/models/best.onnx
+# The small busy-hour prediction model (SVR) is shared through git too.
+!dl/models/occupancy-svr.onnx
 !src/Pakar.Web/wwwroot/videos/.gitkeep
 
 # Agents

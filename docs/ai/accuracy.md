@@ -123,4 +123,8 @@ Errors are in percentage points of occupancy. R² is the explained share of the 
 - The test covers one week, with one Saturday and one Sunday.
 - Holidays, exams and events are not inputs. Zones added after training have no prediction.
 
+The deployed model is stored in [dl/models](../../dl/models/) (`occupancy-svr.onnx` and its zone list
+`occupancy-svr.json`). It matches the zones of the production database. Copy both files to
+`artifacts/vm-assets/models/` before a deployment.
+
 Train again with real data before relying on it; commands are in [run and operate](../operations.md#busy-hour-prediction).

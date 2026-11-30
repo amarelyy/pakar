@@ -21,7 +21,8 @@ This is YOLOv8n architecture, two-class slot detection; do not substitute a COCO
 vehicle detector or an end-to-end YOLO26 model.
 
 Set `Model:Path` (`Model__Path` in the environment) to the exported ONNX. Mount
-the containing folder into the container read-only. Do not commit binaries.
+the containing folder into the container read-only. The one model binary in git is
+`src/Pakar.Web/wwwroot/models/best.onnx`, used by browser detection; do not commit other binaries.
 ONNX Runtime CPU and OpenCvSharp implement fixed 640 square letterbox with 114
 padding, bilinear resize, BGR to RGB, NCHW FP32 /255, class-aware NMS .70 and
 confidence .10. Box coordinates returned by the existing HTTP DTO are 0..1

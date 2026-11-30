@@ -1,0 +1,17 @@
+{
+  "zones": [
+    "2c420681-cf31-4195-9442-5285416b77ad",
+    "35fc64dc-3758-4ed4-becc-1fefa83b74d6",
+    "5500a3ee-6a19-451a-aedb-1b1dd6ca53e8",
+    "621f228e-ea7b-4282-a6e4-c08c558845cf"
+  ],
+  "features": [
+    "zone one-hot",
+    "hour sine",
+    "hour cosine",
+    "weekday",
+    "saturday",
+    "sunday"
+  ],
+  "timeZoneOffsetHours": 7
+}

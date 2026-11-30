@@ -1,2 +1,7 @@
 *.onnx filter=lfs diff=lfs merge=lfs -text
 *.bin filter=lfs diff=lfs merge=lfs -text
+
+# The small browser model is a normal binary file, so a plain pull is enough (no Git LFS needed).
+# Must stay below the *.onnx rule above.
+src/Pakar.Web/wwwroot/models/best.onnx -filter -diff -merge -text
+dl/models/occupancy-svr.onnx -filter -diff -merge -text

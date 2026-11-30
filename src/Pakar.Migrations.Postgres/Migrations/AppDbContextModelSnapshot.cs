@@ -250,6 +250,9 @@ namespace Pakar.Migrations.Postgres.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("StatusOverrideFreeSpots")
+                        .HasColumnType("integer");
+
                     b.Property<string>("StatusOverrideNote")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

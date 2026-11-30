@@ -82,6 +82,8 @@ public sealed class ParkingMapState
             return;
 
         zone.IsOverridden = update.IsOverridden;
+        if (!update.IsOverridden)
+            zone.ManualFreeSpots = null;
         if (update.IsOverridden)
             zone.Status = update.Status;
 
@@ -95,14 +97,16 @@ public sealed class ParkingMapState
     }
 
     public bool IsWaitingForSource(ZoneDto zone) =>
-        !zone.IsDemo && zone.ExternalId is int areaId && !sources.Values.Any(source => source.AreaId == areaId);
+        !zone.IsDemo && zone.ManualFreeSpots is null && zone.ExternalId is int areaId &&
+        !sources.Values.Any(source => source.AreaId == areaId);
 
     public string DisplayStatus(ZoneDto zone) =>
         !zone.IsOverridden && IsWaitingForSource(zone) ? ObservedOccupancy.Unknown : zone.Status;
 
     public bool IsStale(ZoneDto zone, DateTimeOffset now)
     {
-        if (zone.IsDemo || zone.ExternalId is not int areaId)
+        // A count entered by an admin does not depend on the video source.
+        if (zone.IsDemo || zone.ManualFreeSpots is not null || zone.ExternalId is not int areaId)
             return false;
 
         var current = sources.Values.Where(source => source.AreaId == areaId).ToList();
@@ -143,8 +147,8 @@ public sealed class ParkingMapState
         var manualStatus = zone.IsOverridden && OccupancyCalculator.TryParseApiValue(zone.Status, out var parsed)
             ? (ZoneOccupancyStatus?)parsed
             : null;
-        var result = ObservedOccupancy.Resolve(zone.TotalCapacity, occupied, available, manualStatus);
-        zone.OccupiedSpots = occupied;
+        var result = ObservedOccupancy.Resolve(zone.TotalCapacity, occupied, available, manualStatus, zone.ManualFreeSpots);
+        zone.OccupiedSpots = result.Occupied;
         zone.AvailableSpots = result.Available;
         zone.UnknownSpots = result.Unknown;
         zone.Status = result.Status;

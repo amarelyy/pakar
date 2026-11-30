@@ -43,7 +43,7 @@ function Invoke-Remote($script) {
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($script -replace "`r", "")))
     # Progress messages of the machine arrive as normal output; only the exit code decides success.
     $ErrorActionPreference = "Continue"
-    ssh -i $Key -o ConnectTimeout=20 -o ServerAliveInterval=15 -o StrictHostKeyChecking=accept-new "$User@$ip" "echo $encoded | base64 -d | bash 2>&1"
+    ssh -i $Key -o ConnectTimeout=20 -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new "$User@$ip" "echo $encoded | base64 -d | bash 2>&1"
     if ($LASTEXITCODE -ne 0) { throw "The command on the machine failed (exit $LASTEXITCODE)." }
 }
 

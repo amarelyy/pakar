@@ -26,12 +26,15 @@ if ($videos.Count -eq 0) { Write-Warning "No video in $Assets/videos; the map wi
 if ((Split-Path -Leaf $Assets) -ne "vm-assets") { throw "The assets folder must be named vm-assets (the runbook expects it)." }
 
 $target = "$User@$VmHost"
+# Give up instead of waiting for ever when the connection stalls or a question would be asked.
+$options = @("-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3",
+    "-o", "StrictHostKeyChecking=accept-new")
 function Send-File($from, $to) {
-    scp -i $Key -r $from "${target}:$to"
+    scp -i $Key @options -r $from "${target}:$to"
     if ($LASTEXITCODE -ne 0) { throw "Upload failed: $from" }
 }
 
-ssh -i $Key $target "mkdir -p pakar-upload"
+ssh -i $Key @options $target "mkdir -p pakar-upload"
 if ($LASTEXITCODE -ne 0) { throw "Cannot connect to $target" }
 Send-File "infra/vm/compose.yml" "pakar-upload/compose.yml"
 Send-File "infra/vm/setup.sh" "pakar-upload/setup.sh"

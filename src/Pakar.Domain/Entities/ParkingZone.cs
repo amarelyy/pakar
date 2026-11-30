@@ -19,6 +19,9 @@ public class ParkingZone
     /// </summary>
     public ZoneOccupancyStatus? StatusOverride { get; set; }
 
+    /// <summary>Free spaces an admin counted; the status is derived from it while set.</summary>
+    public int? StatusOverrideFreeSpots { get; set; }
+
     /// <summary>Why the override was set (for example "Camera 2 is offline"), shown to admins only.</summary>
     public string? StatusOverrideNote { get; set; }
 

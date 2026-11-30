@@ -6,8 +6,11 @@ public class OccupancyCalculatorTests
 {
     [Theory]
     [InlineData(10, 0, ZoneOccupancyStatus.Available)]
-    [InlineData(10, 8, ZoneOccupancyStatus.Available)]
+    [InlineData(10, 7, ZoneOccupancyStatus.Available)]
+    [InlineData(10, 8, ZoneOccupancyStatus.AlmostFull)]
     [InlineData(10, 9, ZoneOccupancyStatus.AlmostFull)]
+    [InlineData(15, 11, ZoneOccupancyStatus.Available)]
+    [InlineData(15, 12, ZoneOccupancyStatus.AlmostFull)]
     [InlineData(10, 10, ZoneOccupancyStatus.Full)]
     [InlineData(10, 12, ZoneOccupancyStatus.Full)]
     [InlineData(0, 0, ZoneOccupancyStatus.Available)]

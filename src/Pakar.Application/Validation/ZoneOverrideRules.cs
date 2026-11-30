@@ -8,18 +8,23 @@ public static class ZoneOverrideRules
 {
     public const int MaxNoteLength = 200;
 
-    /// <summary>Returns the parsed status and trimmed note, or the field errors.</summary>
-    public static (ZoneOccupancyStatus? Status, string? Note, Dictionary<string, string[]> Errors) Validate(SetZoneOverrideRequest? request)
+    /// <summary>Returns the free spaces, the status that follows from them and the trimmed note, or the field errors.</summary>
+    public static (int? FreeSpots, ZoneOccupancyStatus? Status, string? Note, Dictionary<string, string[]> Errors) Validate(
+        SetZoneOverrideRequest? request, int capacity)
     {
         var errors = new Dictionary<string, string[]>();
+        int? free = null;
         ZoneOccupancyStatus? status = null;
 
-        if (request is null || string.IsNullOrWhiteSpace(request.Status))
-            errors[nameof(SetZoneOverrideRequest.Status)] = ["Status is required: available, almost_full or full."];
-        else if (OccupancyCalculator.TryParseApiValue(request.Status, out var parsed))
-            status = parsed;
+        if (request?.AvailableSpots is not { } entered)
+            errors[nameof(SetZoneOverrideRequest.AvailableSpots)] = ["Enter the number of free spaces."];
+        else if (entered < 0 || entered > capacity)
+            errors[nameof(SetZoneOverrideRequest.AvailableSpots)] = [$"Free spaces must be between 0 and {capacity}."];
         else
-            errors[nameof(SetZoneOverrideRequest.Status)] = ["Status must be available, almost_full or full."];
+        {
+            free = entered;
+            status = OccupancyCalculator.GetStatus(capacity, capacity - entered);
+        }
 
         var note = request?.Note?.Trim();
         if (string.IsNullOrEmpty(note))
@@ -27,6 +32,6 @@ public static class ZoneOverrideRules
         else if (note.Length > MaxNoteLength)
             errors[nameof(SetZoneOverrideRequest.Note)] = [$"Note must be at most {MaxNoteLength} characters."];
 
-        return (status, note, errors);
+        return (free, status, note, errors);
     }
 }

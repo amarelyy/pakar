@@ -2,6 +2,7 @@
 @using Microsoft.JSInterop
 @using Pakar.Application.DTOs
 @using Pakar.Application.Validation
+@using Pakar.Domain.Services
 @using Pakar.Web.Components.Admin
 @using Pakar.Web.Components.Ui
 @inject AuthenticatedApiClient Api
@@ -142,18 +143,28 @@
     {
         <form class="admin-panel p-3 mb-3" @onsubmit="SaveOverrideAsync" @onsubmit:preventDefault>
             <fieldset disabled="@savingOverride">
-                <legend class="h5">Set status for @zone.Name</legend>
-                <label for="manual-status" class="admin-label">Zone status</label>
-                <select id="manual-status" class="form-select admin-input mb-3" @ref="overrideStatusInput" @bind="overrideStatus">
-                    <option value="available">Available</option>
-                    <option value="almost_full">Almost full</option>
-                    <option value="full">Full</option>
-                </select>
+                <legend class="h5">Set free spaces for @zone.Name</legend>
+                <label for="manual-free" class="admin-label">Free parking spaces now</label>
+                <input id="manual-free" class="form-control admin-input tnum mb-1" type="number" min="0" max="@Capacity(zone)"
+                       required @ref="overrideInput" @bind="overrideFree" @bind:event="oninput"
+                       aria-describedby="manual-free-hint" />
+                <div id="manual-free-hint" class="form-text mb-3" role="status">
+                    @if (overrideFree is { } free && free >= 0 && free <= Capacity(zone))
+                    {
+                        <span>@(Capacity(zone) - free) of @Capacity(zone) taken: </span>
+                        <StatusChip Status="@OccupancyCalculator.GetStatus(Capacity(zone), Capacity(zone) - free).ToApiValue()" />
+                    }
+                    else
+                    {
+                        <span>Enter a number from 0 to @Capacity(zone).</span>
+                    }
+                    <span>Almost full from @OccupancyCalculator.AlmostFullRatio.ToString("P0", System.Globalization.CultureInfo.InvariantCulture) taken, full at 0 free.</span>
+                </div>
                 <label for="manual-note" class="admin-label">Note <span>(optional)</span></label>
                 <textarea id="manual-note" class="form-control admin-input mb-3" @bind="overrideNote"
                           maxlength="@ZoneOverrideRules.MaxNoteLength" rows="2"></textarea>
                 <div class="admin-inline">
-                    <button type="submit" class="btn btn-ui btn-ui-primary">Save status</button>
+                    <button type="submit" class="btn btn-ui btn-ui-primary">Save</button>
                     <button type="button" class="btn btn-ui" @onclick="CloseOverride">Cancel</button>
                 </div>
             </fieldset>
@@ -183,7 +194,7 @@
                         <th scope="col" class="admin-cell-number">Spots</th>
                         <th scope="col" class="admin-cell-number">Cameras</th>
                         <th scope="col" class="admin-cell-number">External ID</th>
-                        <th scope="col">Status override</th>
+                        <th scope="col">Manual count</th>
                         <th scope="col" class="admin-action-cell">Actions</th>
                     </tr>
                 </thead>
@@ -202,6 +213,10 @@
                                 @if (manual is not null)
                                 {
                                     <StatusChip Status="@manual.Status" />
+                                    @if (manual.AvailableSpots is { } manualFree)
+                                    {
+                                        <span class="cell-sub">@manualFree free</span>
+                                    }
                                     @if (!string.IsNullOrWhiteSpace(manual.Note))
                                     {
                                         <span class="cell-sub">@manual.Note</span>
@@ -225,7 +240,7 @@
                                         <button type="button" class="btn btn-ui btn-sm" disabled="@saving" @onclick="() => StartEdit(row)">Edit</button>
                                         <button type="button" class="btn btn-ui btn-sm"
                                                 disabled="@(savingOverride || overrideListError is not null)"
-                                                @onclick="() => EditOverride(row, manual)">Set status</button>
+                                                @onclick="() => EditOverride(row, manual)">Set free spaces</button>
                                         <button type="button" class="btn btn-ui btn-sm" disabled="@saving"
                                                 @onclick="() => EditMapArea(row)">Set map area</button>
                                         <button type="button" class="btn btn-ui btn-ui-danger btn-sm" disabled="@saving"
@@ -262,11 +277,11 @@
     private ApiError? overrideListError;
     private ApiError? overrideError;
     private ZoneRow? overrideZone;
-    private string overrideStatus = "full";
+    private int? overrideFree;
     private string? overrideNote;
     private bool savingOverride;
     private bool focusOverride;
-    private ElementReference overrideStatusInput;
+    private ElementReference overrideInput;
     private ElementReference zoneNameInput;
     private bool showMapEditor, focusZoneForm;
     private ZoneMapEditor? mapEditor;
@@ -282,7 +297,7 @@
         if (focusOverride)
         {
             focusOverride = false;
-            await overrideStatusInput.FocusAsync();
+            await overrideInput.FocusAsync();
         }
     }
 
@@ -320,7 +335,7 @@
     {
         overrideZone = row;
         focusOverride = true;
-        overrideStatus = manual?.Status ?? "full";
+        overrideFree = manual?.AvailableSpots;
         overrideNote = manual?.Note;
         overrideError = null;
         info = null;
@@ -334,7 +349,7 @@
     }
 
     private Task SaveOverrideAsync() => overrideZone is { } row
-        ? ChangeOverrideAsync(row, HttpMethod.Put, new SetZoneOverrideRequest(overrideStatus, overrideNote))
+        ? ChangeOverrideAsync(row, HttpMethod.Put, new SetZoneOverrideRequest(overrideFree, overrideNote))
         : Task.CompletedTask;
 
     private Task ClearOverrideAsync(ZoneRow row) => ChangeOverrideAsync(row, HttpMethod.Delete);
@@ -360,7 +375,7 @@
                 CloseOverride();
             info = method == HttpMethod.Delete
                 ? $"{row.Name} is back to automatic status."
-                : $"The status override for {row.Name} was saved.";
+                : $"The free spaces of {row.Name} were saved.";
             await LoadOverridesAsync();
         }
         finally
@@ -455,6 +470,9 @@
         showMapEditor = false;
         existingMapArea = null;
     }
+
+    // Same rule as the API: extra spots beyond the configured capacity still count.
+    private static int Capacity(ZoneRow row) => OccupancyCalculator.EffectiveCapacity(row.TotalCapacity, row.SpotCount);
 
     private string[] FieldMessages(string field) =>
         error is not null && error.Fields.TryGetValue(field, out var messages)

@@ -165,12 +165,12 @@ Content-Type: application/json
 
 { "cameraId": 1, "areaId": 1, "type": "heartbeat", "timestamp": "2026-11-23T10:00:00Z", "spots": [] }
 
-### FR 17: force a zone's status while its camera is down (Admin); status is available, almost_full or full
+### FR 17: set a zone's free spaces by hand while its camera is down (Admin); the status is calculated
 PUT {{host}}/api/zones/{{zoneId}}/status-override
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
-{ "status": "full", "note": "Camera 1 is offline" }
+{ "availableSpots": 0, "note": "Camera 1 is offline" }
 
 ### FR 17: zones that currently have a manual status
 GET {{host}}/api/zones/status-overrides

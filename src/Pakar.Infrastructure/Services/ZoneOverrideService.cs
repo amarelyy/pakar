@@ -25,15 +25,18 @@ public sealed class ZoneOverrideService(AppDbContext db, TimeProvider clock) : I
     public async Task<OperationResult<ZoneOverrideDto>> SetAsync(
         Guid zoneId, Guid adminId, SetZoneOverrideRequest request, CancellationToken ct = default)
     {
-        var (status, note, errors) = ZoneOverrideRules.Validate(request);
-        if (errors.Count > 0)
-            return OperationResult<ZoneOverrideDto>.Invalid(errors);
-
         var zone = await db.Zones.FirstOrDefaultAsync(z => z.Id == zoneId, ct);
         if (zone is null)
             return OperationResult<ZoneOverrideDto>.NotFound("Zone not found.");
 
+        var spots = await db.Spots.CountAsync(s => s.ZoneId == zoneId, ct);
+        var capacity = OccupancyCalculator.EffectiveCapacity(zone.TotalCapacity, spots);
+        var (free, status, note, errors) = ZoneOverrideRules.Validate(request, capacity);
+        if (errors.Count > 0)
+            return OperationResult<ZoneOverrideDto>.Invalid(errors);
+
         zone.StatusOverride = status;
+        zone.StatusOverrideFreeSpots = free;
         zone.StatusOverrideNote = note;
         zone.StatusOverrideSetAt = clock.GetUtcNow().UtcDateTime;
         zone.StatusOverrideSetBy = await db.Users
@@ -54,6 +57,7 @@ public sealed class ZoneOverrideService(AppDbContext db, TimeProvider clock) : I
         if (zone.StatusOverride is not null)
         {
             zone.StatusOverride = null;
+            zone.StatusOverrideFreeSpots = null;
             zone.StatusOverrideNote = null;
             zone.StatusOverrideSetAt = null;
             zone.StatusOverrideSetBy = null;
@@ -70,5 +74,6 @@ public sealed class ZoneOverrideService(AppDbContext db, TimeProvider clock) : I
         zone.StatusOverride!.Value.ToApiValue(),
         zone.StatusOverrideNote,
         zone.StatusOverrideSetAt ?? DateTime.UtcNow,
-        zone.StatusOverrideSetBy);
+        zone.StatusOverrideSetBy,
+        zone.StatusOverrideFreeSpots);
 }

@@ -17,6 +17,9 @@ public class ZoneDto
     public bool IsOverridden { get; set; }
     public bool IsDemo { get; set; }
 
+    /// <summary>Free spaces entered by an admin; when set, the counts and status come from it.</summary>
+    public int? ManualFreeSpots { get; set; }
+
     // The numeric ID identifies the same zone in ParkingHub messages.
     public int? ExternalId { get; set; }
     public ZoneMapAreaDto? MapArea { get; set; }

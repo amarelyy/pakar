@@ -12,7 +12,7 @@ public enum ZoneOccupancyStatus
 public static class OccupancyCalculator
 {
     /// <summary>A zone at or above this share of occupied spots is "almost full".</summary>
-    public const double AlmostFullRatio = 0.9;
+    public const double AlmostFullRatio = 0.8;
 
     /// <summary>Capacity never drops below the number of mapped spots, so extra spots still count.</summary>
     public static int EffectiveCapacity(int configuredCapacity, int mappedSpots) =>

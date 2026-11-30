@@ -29,6 +29,7 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
                 z.TotalCapacity,
                 z.MapAreaJson,
                 z.StatusOverride,
+                z.StatusOverrideFreeSpots,
                 z.ExternalId,
                 Sources = z.Cameras.Select(c => new ZoneSourceDto(c.ExternalId, c.LastActiveTime)).ToList(),
                 Spots = z.Spots
@@ -65,14 +66,15 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
             var capacity = OccupancyCalculator.EffectiveCapacity(z.TotalCapacity, z.Spots.Count);
             var occupied = z.Spots.Count(spot => spot.ObservedStatus == "occupied");
             var available = z.Spots.Count(spot => spot.ObservedStatus == "available");
-            var resolved = ObservedOccupancy.Resolve(capacity, occupied, available, z.StatusOverride);
+            var resolved = ObservedOccupancy.Resolve(capacity, occupied, available, z.StatusOverride, z.StatusOverrideFreeSpots);
             return new ZoneDto
             {
                 Id = z.Id,
                 Name = z.Name,
                 TotalCapacity = capacity,
                 AvailableSpots = resolved.Available,
-                OccupiedSpots = occupied,
+                OccupiedSpots = resolved.Occupied,
+                ManualFreeSpots = z.StatusOverrideFreeSpots,
                 UnknownSpots = resolved.Unknown,
                 Status = resolved.Status,
                 IsOverridden = z.StatusOverride.HasValue,
@@ -183,6 +185,7 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
                 z.Description,
                 z.TotalCapacity,
                 z.StatusOverride,
+                z.StatusOverrideFreeSpots,
                 z.ExternalId,
                 SpotIds = z.Spots.Select(spot => spot.ExternalId).ToList(),
                 Latitude = z.Spots.Average(s => (double?)s.Latitude),
@@ -200,13 +203,13 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
             var capacity = OccupancyCalculator.EffectiveCapacity(r.TotalCapacity, r.SpotIds.Count);
             var occupied = statuses.Count(value => value == "occupied");
             var available = statuses.Count(value => value == "available");
-            var resolved = ObservedOccupancy.Resolve(capacity, occupied, available, r.StatusOverride);
+            var resolved = ObservedOccupancy.Resolve(capacity, occupied, available, r.StatusOverride, r.StatusOverrideFreeSpots);
             return new ZoneSummaryDto(
                 r.Id,
                 r.Name,
                 r.Description,
                 capacity,
-                occupied,
+                resolved.Occupied,
                 resolved.Available,
                 resolved.Status,
                 r.Latitude,

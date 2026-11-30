@@ -28,33 +28,51 @@ public class ZoneOverrideTests
     }
 
     [Theory]
-    [InlineData("full", ZoneOccupancyStatus.Full)]
-    [InlineData("almost_full", ZoneOccupancyStatus.AlmostFull)]
-    [InlineData("  Available ", ZoneOccupancyStatus.Available)]
-    public void ValidRequestsAreParsed(string input, ZoneOccupancyStatus expected)
+    [InlineData(0, ZoneOccupancyStatus.Full)]
+    [InlineData(1, ZoneOccupancyStatus.AlmostFull)]
+    [InlineData(2, ZoneOccupancyStatus.AlmostFull)]
+    [InlineData(3, ZoneOccupancyStatus.Available)]
+    [InlineData(10, ZoneOccupancyStatus.Available)]
+    public void TheStatusFollowsFromTheFreeSpaces(int free, ZoneOccupancyStatus expected)
     {
-        var (status, note, errors) = ZoneOverrideRules.Validate(new SetZoneOverrideRequest(input, "  Camera 2 is offline  "));
+        var (spots, status, note, errors) = ZoneOverrideRules.Validate(new SetZoneOverrideRequest(free, "  Camera 2 is offline  "), 10);
         Assert.Empty(errors);
+        Assert.Equal(free, spots);
         Assert.Equal(expected, status);
         Assert.Equal("Camera 2 is offline", note);
     }
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
-    [InlineData("busy")]
-    public void MissingOrUnknownStatusIsRejected(string? input)
+    [InlineData(-1)]
+    [InlineData(11)]
+    public void MissingOrImpossibleNumbersAreRejected(int? free)
     {
-        var (status, _, errors) = ZoneOverrideRules.Validate(new SetZoneOverrideRequest(input, null));
+        var (_, status, _, errors) = ZoneOverrideRules.Validate(new SetZoneOverrideRequest(free, null), 10);
         Assert.Null(status);
-        Assert.Contains(nameof(SetZoneOverrideRequest.Status), errors.Keys);
+        Assert.Contains(nameof(SetZoneOverrideRequest.AvailableSpots), errors.Keys);
+    }
+
+    [Fact]
+    public void AnEnteredCountReplacesTheReadings()
+    {
+        var zone = ObservedOccupancy.Resolve(capacity: 15, occupied: 0, available: 0, ZoneOccupancyStatus.AlmostFull, manualFree: 3);
+        Assert.Equal(("almost_full", 3, 0, 12), zone);
+    }
+
+    [Fact]
+    public void AnEnteredCountNeverExceedsALoweredCapacity()
+    {
+        var zone = ObservedOccupancy.Resolve(capacity: 5, occupied: 0, available: 0, ZoneOccupancyStatus.Available, manualFree: 9);
+        Assert.Equal(("available", 5, 0, 0), zone);
     }
 
     [Fact]
     public void ABlankNoteBecomesNullAndALongOneIsRejected()
     {
-        Assert.Null(ZoneOverrideRules.Validate(new SetZoneOverrideRequest("full", "   ")).Note);
+        Assert.Null(ZoneOverrideRules.Validate(new SetZoneOverrideRequest(1, "   "), 10).Note);
         var tooLong = new string('x', ZoneOverrideRules.MaxNoteLength + 1);
-        Assert.Contains(nameof(SetZoneOverrideRequest.Note), ZoneOverrideRules.Validate(new SetZoneOverrideRequest("full", tooLong)).Errors.Keys);
+        Assert.Contains(nameof(SetZoneOverrideRequest.Note),
+            ZoneOverrideRules.Validate(new SetZoneOverrideRequest(1, tooLong), 10).Errors.Keys);
     }
 }

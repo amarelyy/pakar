@@ -22,7 +22,7 @@ public sealed class ParkingStateStore : IParkingObservations
     private readonly IServiceScopeFactory _scopeFactory;
 
     /// <summary>What the database knows about a zone: its configured capacity and the admin's manual status (FR 17).</summary>
-    private readonly record struct ZoneInfo(int Capacity, ZoneOccupancyStatus? Override);
+    private readonly record struct ZoneInfo(int Capacity, ZoneOccupancyStatus? Override, int? FreeSpots);
 
     public ParkingStateStore(IServiceScopeFactory scopeFactory) { _scopeFactory = scopeFactory; }
 
@@ -127,11 +127,12 @@ public sealed class ParkingStateStore : IParkingObservations
                 using var scope = _scopeFactory.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var zone = db.Zones.AsNoTracking().FirstOrDefault(z => z.ExternalId == areaId);
-                info = new ZoneInfo(zone != null && zone.TotalCapacity > 0 ? zone.TotalCapacity : inArea.Count, zone?.StatusOverride);
+                info = new ZoneInfo(zone != null && zone.TotalCapacity > 0 ? zone.TotalCapacity : inArea.Count, zone?.StatusOverride,
+                    zone?.StatusOverrideFreeSpots);
             }
             catch
             {
-                info = new ZoneInfo(inArea.Count, null);
+                info = new ZoneInfo(inArea.Count, null, null);
             }
             _zoneInfoCache[areaId] = info;
             _ = Task.Delay(TimeSpan.FromHours(1)).ContinueWith(_ =>
@@ -142,8 +143,8 @@ public sealed class ParkingStateStore : IParkingObservations
 
         // Same rule as the REST zone list (OccupancyCalculator), so both always agree, including a manual status (FR 17).
         var cap = OccupancyCalculator.EffectiveCapacity(info.Capacity, inArea.Count);
-        var resolved = ObservedOccupancy.Resolve(cap, occ, available, info.Override);
-        return new ZoneView(areaId, cap, occ, resolved.Available, resolved.Status, info.Override.HasValue);
+        var resolved = ObservedOccupancy.Resolve(cap, occ, available, info.Override, info.FreeSpots);
+        return new ZoneView(areaId, cap, resolved.Occupied, resolved.Available, resolved.Status, info.Override.HasValue);
     }
 
     /// <summary>Paksa refresh kapasitas dari DB (misal setelah admin edit zona via UI).</summary>

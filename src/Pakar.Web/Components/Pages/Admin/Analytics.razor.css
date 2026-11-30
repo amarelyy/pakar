@@ -1,0 +1,118 @@
+.analytics-filters {
+    margin-bottom: 1rem;
+}
+
+.analytics-filters fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: .75rem;
+}
+
+.analytics-period,
+.analytics-figure figcaption {
+    color: var(--muted, #526174);
+    font-size: .875rem;
+}
+
+.analytics-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem;
+    margin: 1.25rem 0;
+}
+
+.analytics-summary div {
+    padding: .75rem;
+    border: 1px solid var(--line, #dce4ec);
+    border-radius: .5rem;
+}
+
+.analytics-summary dt {
+    font-size: .875rem;
+    font-weight: 500;
+}
+
+.analytics-summary dd {
+    margin: .25rem 0 0;
+    font-size: clamp(1.1rem, 3vw, 1.65rem);
+    font-weight: 700;
+}
+
+.analytics-chart {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: .5rem;
+    margin-top: .75rem;
+    font-size: .75rem;
+}
+
+.analytics-axis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: right;
+}
+
+.analytics-bars {
+    display: flex;
+    align-items: stretch;
+    gap: clamp(2px, .45vw, 6px);
+    height: 12rem;
+    border-block: 1px solid var(--line, #dce4ec);
+    background: linear-gradient(var(--line, #dce4ec), var(--line, #dce4ec)) center / 100% 1px no-repeat;
+}
+
+.analytics-slot {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: end;
+}
+
+.analytics-bar {
+    width: 100%;
+    min-height: 2px;
+    border-radius: .2rem .2rem 0 0;
+    background: var(--brand, #b73f2f);
+}
+
+.analytics-labels {
+    grid-column: 2;
+    display: flex;
+    justify-content: space-between;
+    gap: .25rem;
+    margin-top: .25rem;
+}
+
+.analytics-details summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.analytics-details .admin-table-region {
+    margin-top: .75rem;
+}
+
+@media (max-width: 560px) {
+    .analytics-filters fieldset {
+        grid-template-columns: 1fr;
+        justify-items: stretch;
+    }
+
+    .analytics-summary {
+        grid-template-columns: 1fr;
+        gap: .4rem;
+    }
+
+    .analytics-summary div {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: .5rem;
+    }
+
+    .analytics-summary dd {
+        margin: 0;
+    }
+}

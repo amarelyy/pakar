@@ -1,0 +1,213 @@
+@page "/admin/analytics"
+@using System.Globalization
+@using Pakar.Application.DTOs
+@using Pakar.Web.Components.Admin
+@inject AuthenticatedApiClient Api
+@inject UserSession Session
+
+<PageTitle>Parking analytics · PAKAR</PageTitle>
+
+<AdminOnly>
+    <AdminPageHeader Title="Parking analytics" />
+
+    @if (loadingZones)
+    {
+        <p role="status">Loading parking zones…</p>
+    }
+    else if (zoneError is not null)
+    {
+        <div class="notice danger" role="alert">@zoneError</div>
+        <button class="btn btn-ui" @onclick="LoadZonesAsync">Retry</button>
+    }
+    else if (zones.Count == 0)
+    {
+        <p class="admin-panel admin-form-body">Add a parking zone to view its analytics.</p>
+    }
+    else
+    {
+        <form class="admin-panel admin-form analytics-filters" @onsubmit="LoadHistoryAsync" @onsubmit:preventDefault>
+            <fieldset class="admin-form-body" disabled="@loadingHistory">
+                <div>
+                    <label class="admin-label" for="analytics-zone">Parking zone</label>
+                    <select id="analytics-zone" class="form-select admin-input" @bind="zoneId">
+                        @foreach (var zone in zones)
+                        {
+                            <option value="@zone.Id">@zone.Name</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="admin-label" for="analytics-period">Period</label>
+                    <select id="analytics-period" class="form-select admin-input" @bind="bucket">
+                        <option value="hour">Last 24 hours · hourly</option>
+                        <option value="day">Last 30 days · daily</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-ui btn-ui-primary">Apply filters</button>
+            </fieldset>
+        </form>
+
+        @if (loadingHistory)
+        {
+            <p role="status">Loading occupancy history…</p>
+        }
+        else if (historyError is not null)
+        {
+            <p class="notice danger" role="alert">@historyError</p>
+        }
+        else if (history is { } series)
+        {
+            <section class="admin-panel admin-form-body analytics-results" aria-labelledby="analytics-result-title">
+                <header>
+                    <h2 id="analytics-result-title" class="admin-section-title">@series.ZoneName occupancy</h2>
+                    <p class="analytics-period">
+                        @series.From.ToString("dd MMM yyyy HH:mm") – @series.To.ToString("dd MMM yyyy HH:mm") UTC
+                    </p>
+                </header>
+
+                @if (series.Points.Count == 0)
+                {
+                    <p role="status">No detections were recorded for this zone in the selected period.</p>
+                }
+                else
+                {
+                    var observations = series.Points.Sum(point => (long)point.Observations);
+                    var occupied = series.Points.Sum(point => (long)point.OccupiedObservations);
+                    var peak = series.Points.Max(point => point.OccupancyRate);
+
+                    <dl class="analytics-summary">
+                        <div><dt>Occupied observations</dt><dd>@((occupied / (double)observations).ToString("P1"))</dd></div>
+                        <div><dt>Peak recorded occupancy</dt><dd>@peak.ToString("P1")</dd></div>
+                        <div><dt>Total observations</dt><dd>@observations.ToString("N0")</dd></div>
+                    </dl>
+
+                    <figure class="analytics-figure">
+                        <figcaption>Share of detection observations marked occupied. Blank intervals have no observations.</figcaption>
+                        <div class="analytics-chart" aria-hidden="true">
+                            <div class="analytics-axis"><span>100%</span><span>50%</span><span>0%</span></div>
+                            <div class="analytics-bars">
+                                @foreach (var interval in intervals)
+                                {
+                                    <div class="analytics-slot">
+                                        @if (interval.Point is { } point)
+                                        {
+                                            <div class="analytics-bar" style="@BarHeight(point)"
+                                                 title="@($"{IntervalLabel(interval.Time, series.Bucket)} UTC · {point.OccupancyRate:P1}")"></div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <div class="analytics-labels">
+                                <span>@IntervalLabel(intervals[0].Time, series.Bucket)</span>
+                                <span>@IntervalLabel(intervals[intervals.Count / 2].Time, series.Bucket)</span>
+                                <span>@IntervalLabel(intervals[^1].Time, series.Bucket)</span>
+                            </div>
+                        </div>
+                    </figure>
+
+                    <details class="analytics-details">
+                        <summary>View recorded intervals</summary>
+                        <div class="admin-table-region" tabindex="0" role="region" aria-label="Recorded occupancy intervals">
+                            <table class="table admin-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Interval start (UTC)</th>
+                                        <th scope="col">Occupancy</th>
+                                        <th scope="col">Occupied / total observations</th>
+                                        <th scope="col">Spots observed</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var point in series.Points)
+                                    {
+                                        <tr>
+                                            <th scope="row">@IntervalLabel(point.Time, series.Bucket)</th>
+                                            <td>@point.OccupancyRate.ToString("P1")</td>
+                                            <td>@point.OccupiedObservations.ToString("N0") / @point.Observations.ToString("N0")</td>
+                                            <td>@point.SpotsObserved</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                }
+            </section>
+        }
+    }
+</AdminOnly>
+
+@code {
+    private sealed record ChartInterval(DateTime Time, ZoneHistoryPointDto? Point);
+
+    private List<ZoneAdminDto> zones = [];
+    private Guid zoneId;
+    private string bucket = "hour";
+    private bool loadingZones = true;
+    private bool loadingHistory;
+    private string? zoneError;
+    private string? historyError;
+    private ZoneHistoryDto? history;
+    private List<ChartInterval> intervals = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if ((await Session.GetUserAsync())?.IsAdmin is true)
+            await LoadZonesAsync();
+    }
+
+    private async Task LoadZonesAsync()
+    {
+        loadingZones = true;
+        zoneError = null;
+        var result = await Api.GetAsync<List<ZoneAdminDto>>("api/zones");
+        loadingZones = false;
+
+        if (result.Value is not { } availableZones)
+        {
+            zoneError = result.Error?.Message ?? "The parking zones could not be loaded.";
+            return;
+        }
+
+        zones = availableZones.OrderBy(zone => zone.Name).ToList();
+        if (zones.Count > 0)
+        {
+            zoneId = zones[0].Id;
+            await LoadHistoryAsync();
+        }
+    }
+
+    private async Task LoadHistoryAsync()
+    {
+        if (loadingHistory)
+            return;
+
+        loadingHistory = true;
+        historyError = null;
+        var result = await Api.GetAsync<ZoneHistoryDto>($"api/history/zones/{zoneId}?bucket={bucket}");
+        history = result.Value;
+        historyError = result.Error?.Message;
+        intervals = history is null ? [] : BuildIntervals(history);
+        loadingHistory = false;
+    }
+
+    private static List<ChartInterval> BuildIntervals(ZoneHistoryDto series)
+    {
+        var daily = series.Bucket == "day";
+        var start = series.From.Date.AddHours(daily ? 0 : series.From.Hour);
+        var step = daily ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1);
+        var recorded = series.Points.ToDictionary(point => point.Time);
+        var result = new List<ChartInterval>();
+
+        for (var time = start; time < series.To; time += step)
+            result.Add(new ChartInterval(time, recorded.GetValueOrDefault(time)));
+
+        return result;
+    }
+
+    private static string IntervalLabel(DateTime time, string bucket) =>
+        time.ToString(bucket == "day" ? "dd MMM" : "dd MMM HH:mm");
+
+    private static string BarHeight(ZoneHistoryPointDto point) =>
+        "height: " + (point.OccupancyRate * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

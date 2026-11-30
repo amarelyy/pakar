@@ -1,0 +1,8 @@
+<svg viewBox="0 0 24 24" width="@Size" height="@Size" fill="none" stroke="currentColor" stroke-width="2"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">@((MarkupString)Path)</svg>
+
+@code {
+    /// <summary>Trusted markup from <see cref="Pakar.Web.Components.Admin.AdminMenu"/> only.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter] public int Size { get; set; } = 22;
+}

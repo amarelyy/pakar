@@ -1,0 +1,34 @@
+@using Pakar.Web.Components.Admin
+
+<aside id="admin-sidebar" class="admin-sidebar @(Open ? "open" : null)" inert="@(Open ? null : string.Empty)">
+    <nav aria-label="Administration pages">
+        <p class="eyebrow">Administration</p>
+        <ul>
+            <li>
+                <NavLink class="side-link" href="admin" Match="NavLinkMatch.All" @onclick="OnNavigate">
+                    <span class="side-icon"><AdminIcon Path="@HomeIcon" Size="18" /></span>Admin home
+                </NavLink>
+            </li>
+            @foreach (var entry in AdminMenu.Pages)
+            {
+                <li>
+                    <NavLink class="side-link" href="@entry.Href" @onclick="OnNavigate">
+                        <span class="side-icon"><AdminIcon Path="@entry.Icon" Size="18" /></span>@entry.Title
+                    </NavLink>
+                </li>
+            }
+        </ul>
+    </nav>
+</aside>
+@if (Open)
+{
+    <div class="admin-backdrop" @onclick="OnClose" aria-hidden="true"></div>
+}
+
+@code {
+    private const string HomeIcon = "<path d=\"M3 11 12 4l9 7\"/><path d=\"M5 10v10h14V10\"/>";
+
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback OnNavigate { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

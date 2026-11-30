@@ -13,6 +13,49 @@
     box-shadow: 0 1px 0 var(--hairline), 0 4px 16px rgba(36, 48, 59, .05);
 }
 
+.menu-button {
+    display: grid;
+    flex: 0 0 auto;
+    place-content: center;
+    gap: 5px;
+    width: 40px;
+    height: 40px;
+    margin-left: -.75rem;
+    margin-right: -.5rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    cursor: pointer;
+}
+
+.menu-button:hover,
+.menu-button[aria-expanded="true"] {
+    background: var(--ground);
+}
+
+.menu-button:focus-visible {
+    outline: 2px solid var(--sky);
+}
+
+.menu-button span {
+    display: block;
+    width: 20px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--ink);
+}
+
+/* The admin menu and the page stand side by side. */
+.app-body {
+    display: flex;
+    align-items: flex-start;
+}
+
+.app-body main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
 .wordmark {
     display: flex;
     align-items: center;
@@ -132,6 +175,11 @@
 
     .brand-sub {
         display: none;
+    }
+
+    .menu-button {
+        margin-left: -.5rem;
+        margin-right: -.5rem;
     }
 
     .account {

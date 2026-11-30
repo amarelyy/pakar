@@ -1,7 +1,18 @@
 @inherits LayoutComponentBase
+@implements IAsyncDisposable
+@inject UserSession Session
+@inject IJSRuntime Js
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
-<header class="app-header">
+<header class="app-header" @onkeydown="CloseOnEscape">
+    @if (isAdmin)
+    {
+        <button type="button" class="menu-button" aria-controls="admin-sidebar"
+                aria-expanded="@(menuOpen ? "true" : "false")" aria-label="@(menuOpen ? "Close admin menu" : "Open admin menu")"
+                @onclick="() => menuOpen = !menuOpen">
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </button>
+    }
     <a class="wordmark" href="" aria-label="PAKAR home">
         <span class="brand-icon" aria-hidden="true">P<i></i></span> PAKAR<span class="brand-sub">FT UGM</span>
     </a>
@@ -11,6 +22,54 @@
     </nav>
     <div class="account"><AccountStatus /></div>
 </header>
-<main id="main-content" tabindex="-1">
-    <article class="page-body">@Body</article>
-</main>
+<div class="app-body" @onkeydown="CloseOnEscape">
+    @if (isAdmin)
+    {
+        <AdminSidebar Open="menuOpen" OnNavigate="CloseIfNarrowAsync" OnClose="() => menuOpen = false" />
+    }
+    <main id="main-content" tabindex="-1">
+        <article class="page-body">@Body</article>
+    </main>
+</div>
+
+@code {
+    private bool isAdmin;
+    private bool menuOpen;
+    private IJSObjectReference? module;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        isAdmin = (await Session.GetUserAsync())?.IsAdmin == true;
+    }
+
+    // The menu entry is shown only to admins (FR 9). The API still rejects non-admins on its own.
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        isAdmin = (await Session.GetUserAsync())?.IsAdmin == true;
+        if (!isAdmin)
+            menuOpen = false;
+        StateHasChanged();
+    });
+
+    private void CloseOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+            menuOpen = false;
+    }
+
+    // On a phone the menu covers the page, so it closes after a choice; beside the page it stays open.
+    private async Task CloseIfNarrowAsync()
+    {
+        module ??= await Js.InvokeAsync<IJSObjectReference>("import", "./js/layout.js");
+        if (await module.InvokeAsync<bool>("isNarrow"))
+            menuOpen = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Session.Changed -= OnSessionChanged;
+        if (module is not null)
+            await module.DisposeAsync();
+    }
+}

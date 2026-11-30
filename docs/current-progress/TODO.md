@@ -2,6 +2,8 @@
 
 ## Open now (2026-11-30, branch `azure`)
 
+**Presentation: 2026-12-01.** The machine may run from 2026-11-30 (course rules).
+
 The web app, the API and the AI all run on the Azure virtual machine; the database is on Neon. Older plans are in
 [the archive](../archive/todo-history.md).
 
@@ -12,8 +14,9 @@ The web app, the API and the AI all run on the Azure virtual machine; the databa
 - [ ] Check the virtual machine against the course rules (name, `Standard_B2ls_v2`, Ubuntu, one disk of at most 32 GiB,
       one Standard public IP) without starting it
 - [ ] Set the DNS label and the inbound rules (needs the assistant's permission)
-- [ ] Record the presentation date
-- [ ] Confirm with the lecturer: recorded video instead of live CCTV, and map polling instead of SignalR
+- [x] Record the presentation date: 2026-12-01
+- [x] Map polling instead of SignalR is accepted by the team, 2026-11-30
+- [ ] Confirm with the lecturer: recorded video instead of live CCTV
 - [ ] Decide go or no-go
 
 ### AI and video
@@ -24,7 +27,7 @@ The web app, the API and the AI all run on the Azure virtual machine; the databa
 - [ ] Confirm the source of the clips and that they may be published
 - [ ] Recordings of the real parking area of each zone, if the team gets them
 - [x] Run all videos for 30 minutes; record CPU and memory; check the inactive flag (FR 12), 2026-11-29
-- [ ] Time the delay from a change in the video to the map (FR 1)
+- [ ] Time the delay from a change in the video to the map (FR 1). FR 1 is set aside for now, 2026-11-30
 - [ ] Confirm the model: the file is YOLOv8n, the project documents say YOLO26n
 - [ ] Measure the accuracy (precision and recall) on labelled frames
 - [ ] Measure again on the virtual machine (2 vCPU)
@@ -55,9 +58,12 @@ Search, alternatives, report submission and report status are restored in the re
 
 ### Deployment and closing
 
+- [ ] Set the DNS label, open ports 80 and 443, add the deploy computer's SSH public key (machine side)
+- [ ] After deploying, stop the AI worker until shortly before the presentation ([guide](../../infra/vm/README.md#on-the-presentation-day))
 - [x] Apply migration `AddZoneMapArea` to the rehearsal database, 2026-11-29
 - [x] Apply migration `AddZoneMapArea` to production, 2026-11-29
 - [ ] Before deploying, set `IMAGE_TAG` in `infra/vm/.env.production` to the latest commit whose `images` run passed
+      (set to `6644302` on 2026-11-30)
       (set to `fe7aeac` on 2026-11-29)
 - [ ] Deploy from one day before the presentation ([deployment guide](../../infra/vm/README.md))
 - [ ] Verify on the machine: HTTPS, closed test routes, FR 1 to FR 17, timing, resources
@@ -70,7 +76,9 @@ Search, alternatives, report submission and report status are restored in the re
 ### Planned features, not built
 
 - [ ] Availability prediction and the Plan page
-- [ ] Analytics dashboard: usage charts from the detection history (`GET /api/history/zones/{id}` already gives hourly and
+- [x] Analytics page for administrators (`/admin/analytics`), 2026-11-30; simulated history loaded into production
+- [ ] Analytics: count the time a slot was occupied instead of stored changes
+- [ ] Analytics: totals over all zones, and a "where I park most" view for users (needs a way for users to record parking)
       daily occupancy; no page shows it)
 - [ ] Full-capacity alerts
 - [ ] Saved zones

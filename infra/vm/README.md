@@ -148,6 +148,20 @@ df -h /
 
 Reboot once (`sudo reboot`), wait 3 minutes and check again; nothing needs to be started by hand.
 
+## On the presentation day
+
+`Standard_B2ls_v2` is a burstable machine: above its base level of 30 % the processor spends credits, which are limited
+(60 at the start, 36 earned per hour while idle; see Microsoft's Bsv2 documentation). The video worker needs more than
+the base level, so keep it stopped until it is needed (**server**):
+
+```bash
+docker compose -f /opt/pakar/compose.yml stop ai      # right after deploying
+docker compose -f /opt/pakar/compose.yml start ai     # about 30 minutes before presenting
+```
+
+The portal shows the balance under the machine's **Metrics**, *CPU Credits Remaining*. While the worker is stopped the
+map shows no live data.
+
 ## Change or roll back
 
 Edit `IMAGE_TAG` in `/opt/pakar/.env`, then run `bash /opt/pakar/deploy.sh` (**server**).

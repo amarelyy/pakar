@@ -10,7 +10,7 @@ Open work is in [TODO.md](TODO.md); older checks are in [the archive](../archive
 | Build and tests | Build succeeds; 122 API, 32 AI and 14 web tests and the JavaScript test pass |
 | CI and images | `ci` and `images` workflows pass on GitHub; images are public |
 | Rehearsal | The deployment steps passed on test setups before the real machine (below) |
-| Web | Responsive boxed map with 2-second polling, a toast after report submission, zone search, alternatives and reporting. Users can change their password at `/account/password`. Admin pages include zones, cameras, users (with password reset), reports, polygons, the feeder and the recording monitor |
+| Web | Responsive boxed map with 2-second polling, zone search, alternatives and reporting; password change. Admin pages: zones, cameras, users, reports, polygons, feeder, video monitor and parking analytics |
 | AI | Slot model (YOLOv8n, `empty` and `occupied`) runs in the worker container; accuracy not measured |
 | Videos | Four demo recordings (one camera angle, ten slot shapes each) are set in the rehearsal and production databases. Measured on a test computer, not yet on the virtual machine |
 | Database | Neon. All seven migrations applied to rehearsal and production. Production holds the four faculty zones, their video settings and one active administrator |
@@ -21,7 +21,29 @@ Functional requirements:
 | --- | --- |
 | Implemented for local verification | FR 2 to 9 and FR 13 to 17; FR 12 checked with the demo recordings |
 | Partly | FR 1 (estimated 8 to 11 s instead of 5), FR 10 and 11 (working with the demo recordings on a test computer, not yet on the virtual machine) |
-| Not built (product goals) | Prediction, usage charts and analytics dashboard (the history API exists), full-capacity alerts, saved zones |
+| Not built (product goals) | Prediction, parking history for a single user, full-capacity alerts, saved zones |
+
+## Feature walk-through, 2026-11-30
+
+Browser test of commit `6644302` on a test computer with the rehearsal database: all checked features work.
+
+| User | Checked |
+| --- | --- |
+| Guest | Map and zone boxes, live counts, search by building, status filter, zone detail, alternate zone for a full zone, phone layout, not-found page |
+| Signed-in user | Register, log in, send a report, My Reports, change password, admin pages refused |
+| Administrator | Zones and cameras (add, edit, remove), manual status and reset, report review, user edit, password reset and deactivation, video monitor, slot editor, map area editor, analytics |
+
+Not run: detection in the browser feeder (the page only opens).
+
+## Parking analytics
+
+| Item | State |
+| --- | --- |
+| Page | `/admin/analytics`: one zone at a time, last 24 hours by hour or last 30 days by day |
+| Data source | `GET /api/history/zones/{id}` from the stored detections |
+| **Simulated data** | On 2026-11-30 the production database received simulated history (30 days back and 36 hours ahead, one reading per slot every 30 minutes). It is not a measurement; say so when showing it. Rows are marked `SnapshotUrl = 'dummy'` and can be removed with `delete from "Detections" where "SnapshotUrl" = 'dummy';` |
+| Known limit | The API stores a detection only when a slot changes, and the page counts rows. With real data the percentage is not the share of time a zone was occupied |
+| Missing | Totals over all zones, comparison of zones, a view for a signed-in user |
 
 ## Speed with the demo recordings, 2026-11-29
 

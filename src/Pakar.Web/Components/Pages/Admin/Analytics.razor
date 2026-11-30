@@ -61,7 +61,7 @@
                 <header>
                     <h2 id="analytics-result-title" class="admin-section-title">@series.ZoneName occupancy</h2>
                     <p class="analytics-period">
-                        @series.From.ToString("dd MMM yyyy HH:mm") – @series.To.ToString("dd MMM yyyy HH:mm") UTC
+                        @LocalTime(series.From).ToString("dd MMM yyyy HH:mm") – @LocalTime(series.To).ToString("dd MMM yyyy HH:mm") WIB
                     </p>
                 </header>
 
@@ -82,7 +82,10 @@
                     </dl>
 
                     <figure class="analytics-figure">
-                        <figcaption>Share of detection observations marked occupied. Blank intervals have no observations.</figcaption>
+                        <figcaption>
+                            Share of detection observations marked occupied. Blank intervals have no observations.
+                            @(series.Bucket == "day" ? "Each day starts at 07:00 WIB." : "Times are in WIB.")
+                        </figcaption>
                         <div class="analytics-chart" aria-hidden="true">
                             <div class="analytics-axis"><span>100%</span><span>50%</span><span>0%</span></div>
                             <div class="analytics-bars">
@@ -92,7 +95,7 @@
                                         @if (interval.Point is { } point)
                                         {
                                             <div class="analytics-bar" style="@BarHeight(point)"
-                                                 title="@($"{IntervalLabel(interval.Time, series.Bucket)} UTC · {point.OccupancyRate:P1}")"></div>
+                                                 title="@($"{IntervalLabel(interval.Time, series.Bucket)} · {point.OccupancyRate:P1}")"></div>
                                         }
                                     </div>
                                 }
@@ -111,7 +114,7 @@
                             <table class="table admin-table">
                                 <thead>
                                     <tr>
-                                        <th scope="col">Interval start (UTC)</th>
+                                        <th scope="col">@(series.Bucket == "day" ? "Day" : "Interval start (WIB)")</th>
                                         <th scope="col">Occupancy</th>
                                         <th scope="col">Occupied / total observations</th>
                                         <th scope="col">Spots observed</th>
@@ -209,8 +212,12 @@
         return result;
     }
 
+    // The API answers in UTC; Yogyakarta time (WIB) is seven hours ahead all year.
+    private static DateTime LocalTime(DateTime utc) => utc.AddHours(7);
+
+    // A daily interval is a UTC day, so only hourly times are shifted.
     private static string IntervalLabel(DateTime time, string bucket) =>
-        time.ToString(bucket == "day" ? "dd MMM" : "dd MMM HH:mm");
+        bucket == "day" ? time.ToString("dd MMM") : LocalTime(time).ToString("dd MMM HH:mm");
 
     private static string BarHeight(ZoneHistoryPointDto point) =>
         "height: " + (point.OccupancyRate * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";

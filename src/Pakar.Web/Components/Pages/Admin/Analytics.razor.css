@@ -1,4 +1,6 @@
 .analytics-filters {
+    /* Same width as the result panels below. */
+    max-width: none;
     margin-bottom: 1rem;
 }
 

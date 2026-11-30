@@ -46,7 +46,8 @@
 }
 
 .admin-form-body {
-    padding: var(--admin-form-padding);
+    /* Panels outside .admin-form use the same padding. */
+    padding: var(--admin-form-padding, clamp(1rem, 3vw, 1.5rem));
 }
 
 .admin-form-fields {

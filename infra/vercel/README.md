@@ -5,13 +5,13 @@
 
 The web app (`src/Pakar.Web`) is a **Blazor WebAssembly** site: static files that Vercel serves, with the code running in the
 visitor's browser. The API (`src/Pakar.Api`) is **not** on Vercel (it is one long-running process with SignalR); it needs its own host.
-The slot model also runs in the browser (ONNX Runtime Web), on the admin's `/admin/feeder` page.
+The slot model also runs in the browser (ONNX Runtime Web), on the admin's `/admin/video-monitor` page.
 
 ```
 Visitor / admin browser
  |-- static site (Vercel)          Blazor WebAssembly, CSS, JS, and the optional browser-feeder model
  |-- HTTPS + JWT  ------------->   API host (any host that keeps ONE process running)  --> Neon PostgreSQL
- `-- /admin/feeder: video -> ONNX Runtime Web (in the browser) -> slot rules in C# -> POST /api/feeder/detections
+ `-- /admin/video-monitor: video -> ONNX Runtime Web (in the browser) -> slot rules in C# -> POST /api/feeder/detections
 ```
 
 ## What runs where
@@ -24,7 +24,7 @@ Visitor / admin browser
 | Results | `POST /api/feeder/detections` (Admin JWT) | The shared ingest API key is never sent to a browser |
 | Everything else (auth, reports, zones, SignalR, database) | API host | Unchanged |
 
-Only the signed-in **admin** runs the model. Visitors just read the map. If the feeder tab is closed, sources turn inactive after
+Only the signed-in **admin** runs the model. Visitors just read the map. If the video monitor tab is closed, sources turn inactive after
 2 minutes (FR 12), exactly as when the .NET worker is stopped.
 
 ## 1. API host
@@ -40,7 +40,7 @@ Settings (environment variables):
 
 ## 2. Build the site
 
-Needs the .NET 10 SDK. The model is stored outside Git. If you use the browser feeder, build locally or in CI with access to the model, then deploy the folder:
+Needs the .NET 10 SDK. The model is stored outside Git. If you use detection in the browser, build locally or in CI with access to the model, then deploy the folder:
 
 ```powershell
 ./scripts/publish-vercel.ps1 -ApiUrl https://your-api-host -ModelPath C:\path\best.onnx
@@ -49,13 +49,14 @@ vercel deploy artifacts/vercel --prod
 
 The script publishes, copies `infra/vercel/vercel.json` (single-page-app rewrite), and writes the API address into `appsettings.json`.
 The model must be the slot detector (`[1,3,640,640]` in, `[1,6,8400]` out, labels `0=empty`, `1=occupied`).
-Keep admin recordings on the API and worker host. The browser feeder also accepts a local file without publishing it.
+Keep admin recordings on the API and worker host. The video monitor also accepts a local file without publishing it.
 
 ## 3. Use it
 
 1. Open the site and log in as an admin.
 2. Draw the slot polygons on `/admin/polygons` (once per source).
-3. Open `/admin/feeder`, choose the source, press **Start**. Keep the tab open and visible; browsers slow down hidden tabs.
+3. Open `/admin/video-monitor`, press **Maximize** on the source, turn on **Send results to the API** and press **Play**.
+   Keep the tab open and visible; browsers slow down hidden tabs.
 
 ## 4. Open the API with a tunnel (when the API runs on your laptop)
 
@@ -71,9 +72,9 @@ For a fixed address, use a named tunnel with your own domain. The laptop and the
 
 ## Video from your own computer
 
-On `/admin/feeder` the admin can pick a video file from their computer. The browser plays and analyses it locally;
+On `/admin/video-monitor`, after **Maximize**, the admin can pick a video file from their computer. The browser plays and analyses it locally;
 nothing is uploaded. The slot polygons still come from the selected source, so use a video with the same camera view.
-This is the "upload then process" flow: choose the file, press Start.
+This is the "upload then process" flow: choose the file, press Play.
 
 ## Local four-zone demo
 
@@ -142,7 +143,7 @@ Checks after a deploy:
 - The first start with an empty `Admin:Email` account creates that admin in Neon (the password must be 12 characters or more).
 - The migration `AddCameraFrames` (reference picture for the polygon editor) is not applied to Neon yet; apply it deliberately, because the database is shared.
 - The real `best.onnx` has been tested locally in Edge with WebGPU using the four demo clips. The team deployment still needs to serve the ONNX asset at the configured model URL and reach the API tunnel.
-- The browser feeder requires stronger confidence when switching a previously occupied slot to available. `Ai:AvailableConfirmationConfidence` defaults to 0.35 for the demo clips. Missing or pending slot readings are published as unknown.
+- Detection in the browser requires stronger confidence when switching a previously occupied slot to available. `Ai:AvailableConfirmationConfidence` defaults to 0.35 for the demo clips. Missing or pending slot readings are published as unknown.
 - Vercel deployment protection is on for preview URLs; the production address is public.
 
 ## Local development

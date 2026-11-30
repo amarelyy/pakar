@@ -57,7 +57,19 @@
     background: #65d69e;
 }
 
-.monitor-fullscreen {
+.monitor-tile-actions {
+    display: flex;
+    flex: none;
+    gap: .375rem;
+}
+
+.monitor-sending {
+    color: #ffd08a;
+    font-weight: 600;
+}
+
+.monitor-button,
+.monitor-control {
     --bs-btn-color: #f3f6fb;
     --bs-btn-bg: #263646;
     --bs-btn-border-color: #46596d;
@@ -78,7 +90,8 @@
     white-space: nowrap;
 }
 
-.monitor-fullscreen:focus-visible {
+.monitor-button:focus-visible,
+.monitor-control:focus-visible {
     outline: 2px solid #c1d7ff;
     outline-offset: 2px;
     box-shadow: none;
@@ -93,7 +106,7 @@
     display: inline;
 }
 
-.monitor-fullscreen-message {
+.monitor-message {
     margin: 0;
     padding: .5rem .75rem;
     color: #ffe1ad;
@@ -107,12 +120,132 @@
     aspect-ratio: 16 / 9;
 }
 
-.monitor-stage video {
+.monitor-stage video,
+.monitor-overlay {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: contain;
+}
+
+.monitor-overlay {
+    pointer-events: none;
+}
+
+.monitor-overlay ::deep .slot {
+    fill-opacity: .22;
+    stroke-width: 2px;
+}
+
+.monitor-overlay ::deep .slot.occupied { fill: #ff5a6a; stroke: #ff5a6a; }
+.monitor-overlay ::deep .slot.available { fill: #3ddc97; stroke: #3ddc97; }
+.monitor-overlay ::deep .slot.undecided { fill: #9aa5b1; stroke: #d6dde5; fill-opacity: .1; stroke-dasharray: 6 4; }
+
+.monitor-overlay ::deep .box {
+    fill: none;
+    stroke-width: 1.5px;
+}
+
+.monitor-overlay ::deep .box.occupied { stroke: #ffb3ba; }
+.monitor-overlay ::deep .box.empty { stroke: #9ff0c9; }
+
+.monitor-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding: .625rem .75rem;
+    background: #121a23;
+    border-top: 1px solid #2a3643;
+}
+
+.monitor-control {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+.monitor-control svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+}
+
+.monitor-control.primary {
+    --bs-btn-bg: #ec4a5a;
+    --bs-btn-border-color: #ec4a5a;
+    --bs-btn-hover-bg: #d63a4b;
+    --bs-btn-hover-border-color: #d63a4b;
+    --bs-btn-active-bg: #b92e3e;
+    --bs-btn-active-border-color: #b92e3e;
+    --bs-btn-disabled-bg: #6b3a42;
+    --bs-btn-disabled-border-color: #6b3a42;
+    min-width: 5.5rem;
+}
+
+.monitor-ai {
+    flex: 1 1 12rem;
+    color: #bac8d7;
+    font-size: .8125rem;
+}
+
+.monitor-feeder {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 1rem 1.5rem;
+    padding: 1rem .75rem;
+    background: #16202b;
+    border-top: 1px solid #2a3643;
+    font-size: .875rem;
+}
+
+.monitor-feeder label {
+    color: #f3f6fb;
+}
+
+.monitor-hint {
+    margin: .25rem 0 .75rem;
+    color: #bac8d7;
+    font-size: .8125rem;
+}
+
+.monitor-local > label {
+    display: block;
+    margin-bottom: .25rem;
+    font-weight: 600;
+}
+
+.monitor-local-current {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .5rem;
+    color: #dbe4ee;
+}
+
+.monitor-stats {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: .25rem 1rem;
+    margin: 0;
+    color: #dbe4ee;
+}
+
+.monitor-stats dt {
+    color: #bac8d7;
+    font-weight: 600;
+}
+
+.monitor-stats dd {
+    margin: 0;
+}
+
+@media (max-width: 700px) {
+    .monitor-feeder {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .monitor-stage p {
@@ -131,6 +264,11 @@
 .monitor-tile:fullscreen .monitor-tile-heading {
     flex: none;
     padding: .75rem clamp(.75rem, 2vw, 1.5rem);
+}
+
+.monitor-tile:fullscreen .monitor-controls,
+.monitor-tile:fullscreen .monitor-feeder {
+    flex: none;
 }
 
 .monitor-tile:fullscreen .monitor-stage {

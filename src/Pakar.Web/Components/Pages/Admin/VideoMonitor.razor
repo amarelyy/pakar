@@ -1,7 +1,9 @@
 @page "/admin/video-monitor"
 @using Pakar.Application.DTOs
+@using Pakar.Shared.Dtos
 @using Pakar.Web.Components.Admin
 @inject AuthenticatedApiClient Api
+@inject FeederApiClient Feeder
 @inject UserSession Session
 
 <PageTitle>Video monitor · PAKAR</PageTitle>
@@ -28,7 +30,6 @@
             <label for="monitor-source" class="admin-label">Parking zone and source</label>
             <div class="admin-inline">
                 <select id="monitor-source" class="form-select admin-input monitor-select" @bind="selectedIndex">
-                    <option value="-1" disabled>Choose a video source</option>
                     <option value="@AllSources">Display all</option>
                     @for (var index = 0; index < sources.Count; index++)
                     {
@@ -38,35 +39,39 @@
                 </select>
                 <div class="admin-inline monitor-pagination">
                     <button type="button" class="btn btn-ui" aria-label="Previous video source"
-                            disabled="@(sources.Count < 2 || selectedIndex < 0)"
-                            @onclick="() => Select((selectedIndex + sources.Count - 1) % sources.Count)">Previous</button>
+                            disabled="@(sources.Count < 2)" @onclick="() => Step(-1)">Previous</button>
                     <button type="button" class="btn btn-ui" aria-label="Next video source"
-                            disabled="@(sources.Count < 2 || selectedIndex < 0)"
-                            @onclick="() => Select((selectedIndex + 1) % sources.Count)">Next</button>
+                            disabled="@(sources.Count < 2)" @onclick="() => Step(1)">Next</button>
                 </div>
             </div>
         </div>
 
-        @if (selectedIndex != -1)
+        <p class="monitor-intro">
+            Press <strong>Play</strong> on a video to watch the AI mark occupied and free spaces in this browser.
+            <strong>Maximize</strong> a video to see its detection details and send its results to the live map.
+        </p>
+        @if (slotsError is not null)
         {
-            <p>Recordings loop independently of the AI worker.</p>
-            <div class="@(ShowAll ? "monitor-layout monitor-grid" : "monitor-layout")"
-                 role="region" aria-label="@(ShowAll ? "All video sources" : "Selected video source")">
-                @foreach (var source in VisibleSources)
-                {
-                    <VideoMonitorPlayer @key="source.Id" Source="source" />
-                }
-            </div>
+            <p class="notice warning" role="status">@slotsError</p>
         }
+        <div class="@(ShowAll ? "monitor-layout monitor-grid" : "monitor-layout")"
+             role="region" aria-label="@(ShowAll ? "All video sources" : "Selected video source")">
+            @foreach (var source in VisibleSources)
+            {
+                <VideoMonitorPlayer @key="source.Id" Source="source" Slots="SlotsOf(source)" Expanded="!ShowAll"
+                                    OnToggleExpand="ToggleExpand" />
+            }
+        </div>
     }
 </AdminOnly>
 
 @code {
-    private const int AllSources = -2;
+    private const int AllSources = -1;
     private List<CameraAdminDto> sources = [];
-    private int selectedIndex = -1;
+    private Dictionary<int, WorkerSourceDto> slots = [];
+    private int selectedIndex = AllSources;
     private bool loading = true;
-    private string? error;
+    private string? error, slotsError;
 
     private bool ShowAll => selectedIndex == AllSources;
     private IEnumerable<CameraAdminDto> VisibleSources =>
@@ -76,14 +81,38 @@
     {
         if ((await Session.GetUserAsync())?.IsAdmin is true)
         {
-            var result = await Api.GetAsync<List<CameraAdminDto>>("api/cameras");
+            var cameras = Api.GetAsync<List<CameraAdminDto>>("api/cameras");
+            var outlines = LoadSlotsAsync();
+            var result = await cameras;
             error = result.Error?.Message;
             if (result.Ok)
                 sources = result.Value!.OrderBy(source => source.ZoneName).ThenBy(source => source.Name).ToList();
+            await outlines;
         }
 
         loading = false;
     }
 
-    private void Select(int index) => selectedIndex = index;
+    // Slot outlines let the tiles color each space; without them the AI boxes are still shown.
+    private async Task LoadSlotsAsync()
+    {
+        try
+        {
+            slots = (await Feeder.GetSourcesAsync()).ToDictionary(source => source.CameraId);
+        }
+        catch (HttpRequestException ex)
+        {
+            slotsError = "Slot outlines could not be loaded, so only the AI boxes are shown. " + ex.Message;
+        }
+    }
+
+    private WorkerSourceDto? SlotsOf(CameraAdminDto source) => slots.GetValueOrDefault(source.ExternalId);
+
+    private void Step(int by) =>
+        selectedIndex = ShowAll
+            ? by > 0 ? 0 : sources.Count - 1
+            : (selectedIndex + by + sources.Count) % sources.Count;
+
+    private void ToggleExpand(Guid id) =>
+        selectedIndex = ShowAll ? sources.FindIndex(source => source.Id == id) : AllSources;
 }

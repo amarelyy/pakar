@@ -3,7 +3,7 @@
   Runs the API and the web app on this computer against the test database of infra/vm/.env. Prints no secret.
 .DESCRIPTION
   Web: http://localhost:5184   API: http://localhost:5249   Stop with Ctrl+C.
-  The AI worker is not started; use the browser feeder or enter free spaces by hand to see live values.
+  The AI worker is not started; use detection on the video monitor or enter free spaces by hand to see live values.
   Predictions need artifacts/local/local-model.onnx and .json, trained for the zones of the test database.
 .EXAMPLE
   ./scripts/dev-test-db.ps1

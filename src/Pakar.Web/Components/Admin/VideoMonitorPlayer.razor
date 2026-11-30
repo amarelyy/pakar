@@ -1,10 +1,19 @@
 @implements IAsyncDisposable
+@using System.Globalization
+@using Microsoft.Extensions.Options
 @using Pakar.Application.DTOs
+@using Pakar.Domain.Services
+@using Pakar.Shared.Dtos
+@using Pakar.Vision
 @inject UserSession Session
 @inject IHttpClientFactory Clients
 @inject IJSRuntime Js
+@inject BrowserDetector Detector
+@inject FeederApiClient Feeder
+@inject IOptions<AiOptions> AiSettings
+@inject TimeProvider Clock
 
-<article class="monitor-tile" @ref="tile" aria-labelledby="@headingId">
+<article class="monitor-tile @(Expanded ? "expanded" : null)" @ref="tile" aria-labelledby="@headingId">
     <header class="monitor-tile-heading">
         <div class="monitor-tile-details">
             <h2 id="@headingId">@Source.ZoneName</h2>
@@ -13,39 +22,161 @@
                 <span class="monitor-feed @(Source.IsActive ? "active" : null)">
                     Detection feed @(Source.IsActive ? "active" : "inactive")
                 </span>
+                @if (sending)
+                {
+                    <span class="monitor-sending">Sending to the API</span>
+                }
             </div>
         </div>
-        <button type="button" class="btn btn-sm monitor-fullscreen" disabled="@(module is null)"
-                @onclick="ToggleFullscreenAsync">
-            <span class="monitor-expand">Full screen</span>
-            <span class="monitor-collapse">Exit full screen</span>
-            <span class="visually-hidden">(@Source.ZoneName)</span>
-        </button>
+        <div class="monitor-tile-actions">
+            <button type="button" class="btn btn-sm monitor-button" @onclick="() => OnToggleExpand.InvokeAsync(Source.Id)">
+                @(Expanded ? "Show all" : "Maximize")
+                <span class="visually-hidden">(@Source.ZoneName)</span>
+            </button>
+            <button type="button" class="btn btn-sm monitor-button" disabled="@(module is null)" @onclick="ToggleFullscreenAsync">
+                <span class="monitor-expand">Full screen</span>
+                <span class="monitor-collapse">Exit full screen</span>
+                <span class="visually-hidden">(@Source.ZoneName)</span>
+            </button>
+        </div>
     </header>
     @if (fullscreenFailed)
     {
-        <p class="monitor-fullscreen-message" role="status">Full screen is unavailable in this browser window.</p>
+        <p class="monitor-message" role="status">Full screen is unavailable in this browser window.</p>
     }
+
     <div class="monitor-stage">
-        <video @ref="video" aria-label="@Source.Name" controls controlslist="nofullscreen"
-               muted loop playsinline preload="metadata" hidden="@(!ready)" @onerror="OnMediaError"></video>
+        <video @ref="video" aria-label="@Source.Name" muted loop playsinline preload="auto"
+               hidden="@(!ready)" @onerror="OnMediaError"></video>
+        @if (ready && frameWidth > 0)
+        {
+            <svg class="monitor-overlay" viewBox="0 0 @frameWidth @frameHeight" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                @if (Slots is not null)
+                {
+                    @foreach (var slot in Slots.Slots)
+                    {
+                        <polygon points="@Points(slot.Polygon)" class="slot @SlotClass(slot.SpotId)" vector-effect="non-scaling-stroke"></polygon>
+                    }
+                }
+                @foreach (var box in boxes)
+                {
+                    <rect x="@F(box.X * frameWidth)" y="@F(box.Y * frameHeight)" width="@F(box.Width * frameWidth)"
+                          height="@F(box.Height * frameHeight)" class="box @box.Label" vector-effect="non-scaling-stroke"></rect>
+                }
+            </svg>
+        }
         @if (!ready)
         {
             <p role="@(error is null ? "status" : "alert")">@(error ?? "Loading recording…")</p>
         }
     </div>
+
+    <div class="monitor-controls">
+        <button type="button" class="btn btn-sm monitor-control primary" disabled="@(!ready || busy)" @onclick="TogglePlayAsync"
+                aria-label="@((playing ? "Pause " : "Play ") + Source.ZoneName)">
+            @if (playing)
+            {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+                <span>Pause</span>
+            }
+            else
+            {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
+                <span>Play</span>
+            }
+        </button>
+        <button type="button" class="btn btn-sm monitor-control" disabled="@(!ready || busy || stopped)" @onclick="StopAsync"
+                aria-label="@("Stop " + Source.ZoneName)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
+            <span>Stop</span>
+        </button>
+        <span class="monitor-ai" role="status">@AiStatus</span>
+    </div>
+
+    @if (Expanded)
+    {
+        <section class="monitor-feeder" aria-label="@("Detection for " + Source.ZoneName)">
+            <div class="monitor-feeder-options">
+                <div class="form-check form-switch">
+                    <input id="@($"send-{playerKey}")" class="form-check-input" type="checkbox" role="switch"
+                           checked="@sendResults" disabled="@(Slots is null)" @onchange="OnSendChanged" />
+                    <label class="form-check-label" for="@($"send-{playerKey}")">Send results to the API</label>
+                </div>
+                <p class="monitor-hint">
+                    @if (Slots is null)
+                    {
+                        @:Draw the slot outlines of this source in the polygon editor before sending results.
+                    }
+                    else
+                    {
+                        @:Updates the live map like the AI worker. Keep this tab open and visible while it runs, and do not
+                        @:send while the AI worker is running for this source.
+                    }
+                </p>
+                <div class="monitor-local">
+                    <label for="@($"local-{playerKey}")">Video from this computer (stays in your browser)</label>
+                    <input id="@($"local-{playerKey}")" type="file" accept="video/*" class="form-control form-control-sm"
+                           @ref="localInput" @onchange="OnLocalVideoAsync" disabled="@busy" />
+                    @if (localName is not null)
+                    {
+                        <div class="monitor-local-current">
+                            <span>Using <strong>@localName</strong> (@FormatSize(localSize)).</span>
+                            <button type="button" class="btn btn-ui btn-sm" @onclick="UseServerRecordingAsync" disabled="@busy">Use the server recording</button>
+                        </div>
+                    }
+                </div>
+            </div>
+            <dl class="monitor-stats">
+                <dt>Model</dt><dd>@(Detector.Provider ?? "not loaded")</dd>
+                <dt>Frames analysed</dt><dd class="tnum">@frames</dd>
+                <dt>Last inference</dt><dd class="tnum">@lastMilliseconds.ToString("0", CultureInfo.InvariantCulture) ms</dd>
+                <dt>Results sent</dt><dd class="tnum">@sent (last: @(lastSentText ?? "none"))</dd>
+                <dt>Occupied / free / undecided</dt><dd class="tnum">@occupied / @available / @undecided</dd>
+            </dl>
+        </section>
+    }
 </article>
 
 @code {
     [Parameter, EditorRequired]
     public CameraAdminDto Source { get; set; } = default!;
 
+    /// <summary>Slot outlines of this source, or null when none are drawn yet.</summary>
+    [Parameter]
+    public WorkerSourceDto? Slots { get; set; }
+
+    /// <summary>True when this video is maximized on the page; shows the detection panel.</summary>
+    [Parameter]
+    public bool Expanded { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnToggleExpand { get; set; }
+
     private readonly string playerKey = Guid.NewGuid().ToString("N");
     private string headingId => $"monitor-title-{playerKey}";
-    private ElementReference tile, video;
+    private ElementReference tile, video, localInput;
     private IJSObjectReference? module;
-    private bool ready, disposed, fullscreenFailed;
-    private string? error;
+    private bool ready, disposed, fullscreenFailed, playing, busy, stopped = true;
+    private string? error, aiError;
+    private int frameWidth, frameHeight;
+
+    private IReadOnlyList<BoundingBoxDto> boxes = [];
+    private Dictionary<int, string> slotStatus = [];
+    private CancellationTokenSource? loopStop;
+    private Task? loop;
+    private bool sendResults, sending;
+    private int frames, sent, occupied, available, undecided;
+    private double lastMilliseconds;
+    private string? lastSentText, localName;
+    private long localSize;
+
+    private string AiStatus => aiError ?? (playing
+        ? Detector.Provider is null ? "Starting AI detection…" : Summary()
+        : stopped ? "Press Play to watch the AI detect parking spaces." : "Paused.");
+
+    private string Summary() => Slots is null || frames == 0
+        ? $"AI detection on · {boxes.Count} boxes"
+        : $"AI detection on · {occupied} occupied · {available} free";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -54,7 +185,7 @@
 
         try
         {
-            var player = await Js.InvokeAsync<IJSObjectReference>("import", "./js/admin-video.js?v=2");
+            var player = await Js.InvokeAsync<IJSObjectReference>("import", "./js/admin-video.js?v=3");
             if (disposed)
             {
                 await player.DisposeAsync();
@@ -63,37 +194,7 @@
 
             module = player;
             StateHasChanged();
-
-            if (string.IsNullOrEmpty(Source.VideoFile))
-            {
-                error = "No video file configured.";
-                return;
-            }
-
-            var token = await Session.GetTokenAsync();
-            if (disposed)
-                return;
-            if (token is null)
-            {
-                error = "Your session expired. Please sign in again.";
-                return;
-            }
-
-            using var client = Clients.CreateClient("api");
-            var url = new Uri(client.BaseAddress!, $"api/cameras/{Source.Id}/video");
-            var response = await player.InvokeAsync<int>("load", playerKey, video, url.AbsoluteUri, token);
-            if (disposed)
-                return;
-
-            if (response == 200 && error is null)
-                ready = true;
-            else if (response != 200)
-                error = response switch
-                {
-                    401 or 403 => "Sign in again with an administrator account.",
-                    404 => "Video file not found.",
-                    _ => "The recording could not be loaded."
-                };
+            await LoadServerRecordingAsync();
         }
         catch (JSException)
         {
@@ -104,6 +205,254 @@
             if (!disposed)
                 StateHasChanged();
         }
+    }
+
+    private async Task LoadServerRecordingAsync()
+    {
+        if (module is null)
+            return;
+
+        if (string.IsNullOrEmpty(Source.VideoFile))
+        {
+            error = "No video file configured.";
+            return;
+        }
+
+        var token = await Session.GetTokenAsync();
+        if (disposed)
+            return;
+        if (token is null)
+        {
+            error = "Your session expired. Please sign in again.";
+            return;
+        }
+
+        ready = false;
+        error = null;
+        using var client = Clients.CreateClient("api");
+        var url = new Uri(client.BaseAddress!, $"api/cameras/{Source.Id}/video");
+        var response = await module.InvokeAsync<int>("load", playerKey, video, url.AbsoluteUri, token);
+        if (disposed)
+            return;
+
+        if (response == 200 && error is null)
+            await ShowAsync();
+        else if (response != 200)
+            error = response switch
+            {
+                401 or 403 => "Sign in again with an administrator account.",
+                404 => "Video file not found.",
+                0 => error,
+                _ => "The recording could not be loaded."
+            };
+    }
+
+    private async Task ShowAsync()
+    {
+        var size = await module!.InvokeAsync<int[]>("size", video);
+        (frameWidth, frameHeight) = (size[0], size[1]);
+        ready = error is null;
+    }
+
+    private async Task TogglePlayAsync()
+    {
+        if (playing)
+            await PauseAsync();
+        else
+            await PlayAsync();
+    }
+
+    private async Task PlayAsync()
+    {
+        if (module is null || !ready)
+            return;
+
+        busy = true;
+        try
+        {
+            if (!await module.InvokeAsync<bool>("play", video))
+            {
+                aiError = "The browser blocked playback. Press Play again.";
+                return;
+            }
+
+            playing = true;
+            stopped = false;
+            aiError = null;
+            StateHasChanged();
+
+            try
+            {
+                await Detector.LoadAsync();
+            }
+            catch (JSException)
+            {
+                aiError = "AI detection is off: the model file could not be loaded.";
+                return;
+            }
+
+            if (playing && loop is null)
+            {
+                loopStop = new CancellationTokenSource();
+                loop = RunAsync(loopStop.Token);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task PauseAsync()
+    {
+        await EndLoopAsync();
+        if (module is not null)
+            await module.InvokeVoidAsync("pause", video);
+        playing = false;
+    }
+
+    private async Task StopAsync()
+    {
+        await EndLoopAsync();
+        if (module is not null)
+            await module.InvokeVoidAsync("stop", video);
+        playing = false;
+        stopped = true;
+        aiError = null;
+        boxes = [];
+        slotStatus = [];
+        occupied = available = undecided = 0;
+    }
+
+    private async Task EndLoopAsync()
+    {
+        loopStop?.Cancel();
+        if (loop is not null)
+        {
+            try { await loop; } catch (OperationCanceledException) { }
+        }
+
+        loopStop?.Dispose();
+        loopStop = null;
+        loop = null;
+        sending = false;
+    }
+
+    // Same sequence as VideoSourceWorker: detect, map to slots, debounce, then send changes and heartbeats.
+    private async Task RunAsync(CancellationToken ct)
+    {
+        await Task.Yield();
+        var options = AiSettings.Value;
+        var source = Slots;
+        var mapper = source is null ? null : new SlotMapper(source.Slots);
+        var tracker = source is null ? null : new OccupancyTracker(source.Slots,
+            availableConfirmationConfidence: options.AvailableConfirmationConfidence);
+        long started = Clock.GetTimestamp();
+        double lastSentAt = double.NegativeInfinity, lastVideoTime = -1;
+        string[] publishedStates = [];
+        var interval = TimeSpan.FromSeconds(1 / Math.Clamp(options.SampleFps, 0.1, 30));
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                long tick = Clock.GetTimestamp();
+                var frame = await Detector.DetectAsync(video, ct);
+                if (frame is not null && !ct.IsCancellationRequested)
+                {
+                    (frameWidth, frameHeight) = (frame.Width, frame.Height);
+                    boxes = frame.Boxes;
+                    frames++;
+                    lastMilliseconds = frame.Milliseconds;
+
+                    if (source is not null && tracker is not null && mapper is not null)
+                    {
+                        double seconds = Clock.GetElapsedTime(started, tick).TotalSeconds;
+                        if (frame.VideoTime < lastVideoTime)
+                            tracker.ResetPending();
+                        lastVideoTime = frame.VideoTime;
+
+                        var result = tracker.Update(mapper.Map(frame.Boxes), seconds, source.ZoneCapacity);
+                        var confirmed = result.Confirmed.ToDictionary(slot => slot.SpotId);
+                        slotStatus = confirmed.ToDictionary(slot => slot.Key, slot => slot.Value.Status);
+                        occupied = confirmed.Values.Count(slot => slot.Status == "occupied");
+                        available = confirmed.Values.Count(slot => slot.Status == "available");
+                        undecided = source.Slots.Count - confirmed.Count;
+
+                        sending = sendResults;
+                        if (sendResults)
+                        {
+                            var states = source.Slots.Select(slot => confirmed.TryGetValue(slot.SpotId, out var reading)
+                                ? reading.Status
+                                : ObservedOccupancy.Unknown).ToArray();
+                            var changed = !states.SequenceEqual(publishedStates);
+                            if (changed || seconds - lastSentAt >= options.HeartbeatSeconds)
+                            {
+                                var now = Clock.GetUtcNow();
+                                var kind = changed ? "change" : "heartbeat";
+                                // Include unknown slots so previous confirmed readings cannot count as current evidence.
+                                var spots = source.Slots.Select((slot, index) => new
+                                {
+                                    slot.SpotId, slot.SpotNumber, source.AreaId, source.CameraId,
+                                    Status = states[index],
+                                    Confidence = confirmed.GetValueOrDefault(slot.SpotId)?.Confidence ?? 0,
+                                    timestamp = now
+                                }).ToList();
+                                await Feeder.PostDetectionsAsync(new { source.CameraId, source.AreaId, type = kind, timestamp = now, spots }, ct);
+                                publishedStates = states;
+                                lastSentAt = seconds;
+                                sent++;
+                                lastSentText = $"{kind} at {now.LocalDateTime:HH:mm:ss}";
+                            }
+                        }
+                        else
+                        {
+                            publishedStates = [];
+                        }
+                    }
+                }
+
+                if (!disposed)
+                    StateHasChanged();
+                var remaining = interval - Clock.GetElapsedTime(tick);
+                if (remaining > TimeSpan.Zero)
+                    await Task.Delay(remaining, ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) when (!disposed)
+        {
+            aiError = ex is HttpRequestException
+                ? "Results could not be sent: " + ex.Message
+                : "AI detection stopped: " + ex.Message;
+            sendResults = sending = false;
+            StateHasChanged();
+        }
+    }
+
+    private void OnSendChanged(ChangeEventArgs e) => sendResults = e.Value is true;
+
+    private async Task OnLocalVideoAsync()
+    {
+        if (module is null)
+            return;
+
+        await StopAsync();
+        var picked = await module.InvokeAsync<LocalVideo?>("useLocalFile", playerKey, video, localInput);
+        if (picked is null)
+            return;
+
+        (localName, localSize) = (picked.Name, picked.Size);
+        error = null;
+        await ShowAsync();
+    }
+
+    private async Task UseServerRecordingAsync()
+    {
+        await StopAsync();
+        localName = null;
+        localSize = 0;
+        await LoadServerRecordingAsync();
     }
 
     private async Task ToggleFullscreenAsync()
@@ -118,16 +467,41 @@
             return;
 
         ready = false;
+        playing = false;
         error = "This browser could not play the recording.";
+        loopStop?.Cancel();
     }
+
+    private static string FormatSize(long bytes) =>
+        bytes >= 1_000_000 ? $"{bytes / 1_000_000.0:0.#} MB" : $"{bytes / 1000.0:0.#} KB";
+
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private string Points(double[][] polygon) =>
+        string.Join(' ', polygon.Select(p => F(p[0] * frameWidth) + "," + F(p[1] * frameHeight)));
+
+    private string SlotClass(int spotId) => slotStatus.GetValueOrDefault(spotId, "undecided");
 
     public async ValueTask DisposeAsync()
     {
         disposed = true;
+        loopStop?.Cancel();
+        if (loop is not null)
+        {
+            try { await loop; } catch { }
+        }
+
+        loopStop?.Dispose();
         if (module is null)
             return;
 
-        await module.InvokeVoidAsync("release", playerKey);
-        await module.DisposeAsync();
+        try
+        {
+            await module.InvokeVoidAsync("release", playerKey);
+            await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
     }
+
+    private sealed record LocalVideo(string Name, long Size);
 }

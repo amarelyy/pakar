@@ -1,6 +1,6 @@
 // Browser-side slot detection with ONNX Runtime Web (the .NET ONNX package cannot run in a browser).
 // This module only runs the model and decodes its output. Slot mapping, debouncing and the API calls
-// stay in C# (Pakar.Vision and the Feeder page). The canvas below is used to read video pixels, not to draw.
+// stay in C# (Pakar.Vision and the video monitor tiles). The canvas below is used to read video pixels, not to draw.
 //
 // Model contract (same as Pakar.AiInference.OnnxInferenceEngine):
 //   input  [1,3,640,640] float32, RGB 0..1, letterboxed with grey 114
@@ -85,10 +85,19 @@ let inputName = null;
 let provider = null;
 let canvas = null;
 let context = null;
+let loading = null;
+let queue = Promise.resolve();
 
-/** Loads ONNX Runtime Web from the given base URL and opens the model. Returns the execution provider used. */
-export async function load(ortBaseUrl, modelUrl) {
-    if (session) return provider;
+/** Loads ONNX Runtime Web from the given base URL and opens the model once. Returns the execution provider used. */
+export function load(ortBaseUrl, modelUrl) {
+    loading ??= open(ortBaseUrl, modelUrl).catch(error => {
+        loading = null;
+        throw error;
+    });
+    return loading;
+}
+
+async function open(ortBaseUrl, modelUrl) {
     const base = ortBaseUrl.endsWith("/") ? ortBaseUrl : ortBaseUrl + "/";
     ort = await import(base + "ort.all.min.mjs");
     ort.env.wasm.wasmPaths = base;
@@ -115,8 +124,17 @@ export async function load(ortBaseUrl, modelUrl) {
     return provider;
 }
 
-/** Runs the model on the current frame of a <video>. Returns null while the video has no frame yet. */
-export async function detect(video, confidence = 0.10, nmsIou = 0.70) {
+/**
+ * Runs the model on the current frame of a <video>. Returns null while the video has no frame yet.
+ * Several videos share one model session, so runs are queued one after another.
+ */
+export function detect(video, confidence = 0.10, nmsIou = 0.70) {
+    const run = queue.then(() => detectNow(video, confidence, nmsIou));
+    queue = run.catch(() => { });
+    return run;
+}
+
+async function detectNow(video, confidence, nmsIou) {
     if (!session) throw new Error("The model is not loaded.");
     if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
 
@@ -141,36 +159,4 @@ export async function detect(video, confidence = 0.10, nmsIou = 0.70) {
         videoTime: video.currentTime,
         milliseconds: performance.now() - started
     };
-}
-
-/** Starts playback from a user gesture; returns false when the browser blocks it. */
-export async function play(video) {
-    try {
-        await video.play();
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-export function pause(video) {
-    video.pause();
-}
-
-let localVideoUrl = null;
-
-/** Uses a video file picked on this computer. It is read by the browser only; nothing is uploaded. */
-export function useLocalVideo(input) {
-    const file = input.files && input.files[0];
-    releaseLocalVideo();
-    if (!file) return null;
-    localVideoUrl = URL.createObjectURL(file);
-    return { url: localVideoUrl, name: file.name, size: file.size };
-}
-
-export function releaseLocalVideo() {
-    if (localVideoUrl) {
-        URL.revokeObjectURL(localVideoUrl);
-        localVideoUrl = null;
-    }
 }

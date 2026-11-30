@@ -10,7 +10,7 @@ Open work is in [TODO.md](TODO.md); older checks are in [the archive](../archive
 | Build and tests | Build succeeds; 129 API, 32 AI and 26 web tests and the JavaScript test pass (commit `ec339f5`) |
 | CI and images | `ci` and `images` workflows pass on GitHub; images are public |
 | Rehearsal | The deployment steps passed on test setups before the real machine (below) |
-| Web | Responsive boxed map with 2-second polling, zone search, alternatives and reporting; password change. Admin pages: zones, cameras, users, reports, polygons, feeder, video monitor and parking analytics |
+| Web | Responsive boxed map with 2-second polling, zone search, alternatives and reporting; password change. Admin pages: zones, cameras, users, reports, polygons, video monitor with browser detection and parking analytics |
 | AI | Slot model (YOLOv8n, `empty` and `occupied`) in the worker container, stopped on purpose until presenting. Accuracy: [accuracy.md](../ai/accuracy.md) |
 | Videos | Four demo recordings (one camera angle, ten slot shapes each) on the virtual machine and in both databases. Their source is not recorded |
 | Database | Neon. Seven migrations applied to rehearsal and production. Production holds the four faculty zones with data, one extra test zone without slots (added by the owner to try the admin pages), and one active administrator |
@@ -47,7 +47,7 @@ Browser test of commit `6644302` on a test computer with the rehearsal database:
 | Signed-in user | Register, log in, send a report, My Reports, change password, admin pages refused |
 | Administrator | Zones and cameras (add, edit, remove), manual status and reset, report review, user edit, password reset and deactivation, video monitor, slot editor, map area editor, analytics |
 
-Not run: detection in the browser feeder (the page only opens).
+Not run: detection in the browser on the video monitor (needs `best.onnx` in `wwwroot/models/`).
 
 ## Parking analytics
 

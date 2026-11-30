@@ -5,7 +5,7 @@ using Pakar.Application.Interfaces;
 namespace Pakar.Api.Endpoints;
 
 /// <summary>
-/// Routes for the browser feeder page (admin only): the page runs the detection model in the browser, so it
+/// Routes for detection in the browser on the video monitor (admin only): the page runs the detection model in the browser, so it
 /// reads the video sources and sends results with the admin's JWT instead of the shared ingest API key,
 /// which must never be shipped to a browser.
 /// </summary>

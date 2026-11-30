@@ -30,7 +30,7 @@ Browser --HTTPS--> Virtual machine (Ubuntu, Docker Compose)
 | --- | --- | --- |
 | Web app (`src/Pakar.Web`) | Blazor WebAssembly served by Caddy; the map polls the API every 2 seconds | `web` container |
 | API (`src/Pakar.Api`) | ASP.NET Core .NET 10 | `api` container, one process (live state is in memory) |
-| Slot detection (`src/Pakar.AiInference`) | ONNX model + `Pakar.Vision` rules on recorded video | `ai` container; the browser feeder (`/admin/feeder`) is the fallback |
+| Slot detection (`src/Pakar.AiInference`) | ONNX model + `Pakar.Vision` rules on recorded video | `ai` container; detection in the browser on `/admin/video-monitor` is the fallback |
 | Database | PostgreSQL | Neon; separate branches for production and rehearsal |
 | Images | Built and published by GitHub Actions | `ghcr.io` |
 

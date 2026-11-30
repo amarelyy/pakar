@@ -61,6 +61,6 @@ $hasModel = Test-Path (Join-Path $out "models/best.onnx")
 $videos = @(Get-ChildItem (Join-Path $out "videos") -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".mp4", ".webm" })
 Write-Host "Site folder : $out"
 Write-Host "API address : $($settings.Api.BaseUrl)"
-Write-Host "Model       : $(if ($hasModel) { 'included' } else { 'MISSING - the feeder page cannot run without models/best.onnx' })"
+Write-Host "Model       : $(if ($hasModel) { 'included' } else { 'MISSING - browser detection cannot run without models/best.onnx' })"
 Write-Host "Videos      : $($videos.Count) file(s)"
 Write-Host "Deploy with : vercel deploy `"$OutDir`" --prod   (add the site's address to the API's Cors__Origins__0 setting)"

@@ -34,3 +34,4 @@
         flex: 1;
     }
 }
+.monitor-intro { margin: .25rem 0 .75rem; color: var(--muted); }

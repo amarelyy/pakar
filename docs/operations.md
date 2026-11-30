@@ -35,8 +35,7 @@ Browser --HTTPS--> Azure virtual machine (Ubuntu, Docker Compose)
 | `/login`, `/register` | Everyone | Accounts |
 | `/reports` | Signed-in user | Own reports |
 | `/admin` | Admin | Zones, cameras, users, reports, slot polygons |
-| `/admin/video-monitor` | Admin | The recordings, without detection boxes |
-| `/admin/feeder` | Admin | Detection with boxes, run in the browser |
+| `/admin/video-monitor` | Admin | All recordings; Play runs detection with boxes in the browser, Maximize can send the results |
 | `/admin/analytics` | Admin | Occupancy history and the busy-hours panel (times in WIB) |
 
 The administrator's email and password are the `Admin__Email` and `Admin__Password` lines of
@@ -113,12 +112,13 @@ $address = "pakar-iup-dua.indonesiacentral.cloudapp.azure.com"
   hour). The balance is in the Azure portal: machine, **Metrics**, *CPU Credits Remaining*.
 - While the AI is stopped the map has no live readings.
 - A stopped AI stays stopped after a reboot. A deployment also leaves it stopped.
-- Do not run the browser feeder while the AI is running: both write readings and slot states can jump.
+- Do not send results from the video monitor while the AI is running: both write readings and slot states can jump.
 
-### Browser feeder
+### Detection in the browser
 
-An alternative that uses the computer of the administrator instead of the machine: open `/admin/feeder`, choose a source
-and press **Start**. Keep the tab open and visible. It writes to the same database.
+An alternative that uses the computer of the administrator instead of the machine: open `/admin/video-monitor`, press
+**Maximize** on a source, turn on **Send results to the API** and press **Play**. Keep the tab open and visible. It writes
+to the same database.
 
 ## Presentation checklist
 

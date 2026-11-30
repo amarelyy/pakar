@@ -5,7 +5,7 @@ using Pakar.Shared.Dtos;
 
 namespace Pakar.Web.Services;
 
-/// <summary>Admin-only calls used by the browser feeder: read the video sources and post detection results.</summary>
+/// <summary>Admin-only calls used by the video monitor to run detection in the browser: read the slot outlines and post results.</summary>
 public sealed class FeederApiClient(IHttpClientFactory clients, UserSession session)
 {
     public async Task<List<WorkerSourceDto>> GetSourcesAsync(CancellationToken ct = default)

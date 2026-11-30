@@ -23,7 +23,7 @@ shared deployment. The original endpoint inventory below remains for legacy cons
 | GET | `/api/cameras/{id}/rois` | Admin | Camera/zone Guid metadata, configured `slots` and all zone `spots` available for drawing. |
 | PUT | `/api/cameras/{id}/rois` | Admin | Replace all polygons atomically with `{slots:[{spotId:"<guid>",points:[[x,y],...]}]}`; empty list clears. |
 | GET | `/api/internal/video-sources` | API key | File+ROI configured sources, including currently inactive health states, with integer ExternalIds for worker ingest. JWT alone is rejected. |
-| GET | `/api/feeder/sources` | Admin JWT | Same payload as `/api/internal/video-sources`, for the browser feeder page (the ingest API key must not be sent to a browser). |
+| GET | `/api/feeder/sources` | Admin JWT | Same payload as `/api/internal/video-sources`, for detection in the browser on the video monitor (the ingest API key must not be sent to a browser). |
 | PUT | `/api/cameras/{id}/reference-frame` | Admin | Multipart `file`, PNG/JPEG signature, <=2 MB; replaces database-backed image. |
 | GET | `/api/cameras/{id}/reference-frame` | Admin | Image bytes/content type; 404 if absent; no-store caching. |
 | GET | `/api/cameras/{id}/video` | Admin | Plays the configured recording from `Video:Root`. Supports byte ranges and private no-store caching. |
@@ -138,7 +138,7 @@ client address, password change 5 per minute for each account (`RateLimits:Login
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | POST | `/api/ingest/detections` | API key | The AI pipeline sends spot detections (`cameraId`, `areaId`, `type` = `change` or `heartbeat`, `timestamp`, `spots[]` max 500). Updates spot and zone state, stores detections, and pushes SignalR events. 404 if the camera is not registered. |
-| POST | `/api/feeder/detections` | Admin JWT | Same payload and effect as `/api/ingest/detections`. The browser feeder (`/admin/feeder`) sends a batch with each configured slot's current reading. A slot with uncertain evidence has status `unknown` and does not replace the last confirmed history entry. |
+| POST | `/api/feeder/detections` | Admin JWT | Same payload and effect as `/api/ingest/detections`. The video monitor (`/admin/video-monitor`) sends a batch with each configured slot's current reading. A slot with uncertain evidence has status `unknown` and does not replace the last confirmed history entry. |
 
 ## 7. Realtime (SignalR)
 

@@ -1,133 +1,379 @@
+@implements IDisposable
 @using System.Globalization
 @using Pakar.Application.DTOs
 @inject AuthenticatedApiClient Api
 
 <section class="admin-panel admin-form-body peak-hours" aria-labelledby="peak-hours-title">
     <header>
-        <h2 id="peak-hours-title" class="admin-section-title">Predicted busy hours</h2>
+        <h2 id="peak-hours-title" class="admin-section-title">Busy hours</h2>
         <p class="peak-note">
-            Estimate of a prototype model (SVR) trained on stored history, which currently includes simulated data.
+            Past hours show recorded history. Coming hours show the estimate of a prototype model (SVR).
+            The stored history currently includes simulated data.
         </p>
     </header>
 
-    <div>
-        <label class="admin-label" for="peak-day">Day</label>
-        <select id="peak-day" class="form-select admin-input" @bind="day" @bind:after="LoadAsync" disabled="@loading">
-            <option value="weekday">Monday to Friday</option>
-            <option value="saturday">Saturday</option>
-            <option value="sunday">Sunday</option>
-        </select>
+    <div class="peak-zones" role="group" aria-label="Parking zone">
+        <button type="button" class="@ZoneClass(null)" aria-pressed="@Pressed(zoneId is null)"
+                @onclick="() => zoneId = null">All zones</button>
+        @foreach (var zone in zones)
+        {
+            <button type="button" class="@ZoneClass(zone.Id)" aria-pressed="@Pressed(zoneId == zone.Id)"
+                    @onclick="() => zoneId = zone.Id">@ShortName(zone.Name)</button>
+        }
     </div>
+
+    <div class="peak-live" role="status">
+        <span class="peak-live-title">Right now · @LocalNow.ToString("HH:mm", CultureInfo.InvariantCulture) WIB</span>
+        @if (LiveSlots() is { Known: > 0 } now)
+        {
+            <strong>@now.Occupied of @now.Total slots taken</strong>
+            <span>@now.Free free@(now.Unknown > 0 ? $", {now.Unknown} unknown" : "")</span>
+        }
+        else
+        {
+            <strong>No live reading</strong>
+            <span>The video worker is not sending data.</span>
+        }
+    </div>
+
+    <div class="peak-days">
+        <button type="button" class="btn btn-ui btn-sm" disabled="@(date <= FirstDate)"
+                @onclick="() => SelectDateAsync(date.AddDays(-1))">Previous day</button>
+        <label class="visually-hidden" for="peak-date">Date</label>
+        <input id="peak-date" type="date" class="form-control admin-input peak-date" value="@Iso(date)"
+               min="@Iso(FirstDate)" max="@Iso(LastDate)" @onchange="ChangeDateAsync" />
+        <button type="button" class="btn btn-ui btn-sm" disabled="@(date >= LastDate)"
+                @onclick="() => SelectDateAsync(date.AddDays(1))">Next day</button>
+        <button type="button" class="btn btn-ui btn-sm" disabled="@(date == Today)"
+                @onclick="() => SelectDateAsync(Today)">Today</button>
+        <strong>@date.ToString("dddd, dd MMM yyyy", CultureInfo.InvariantCulture)</strong>
+    </div>
+
+    @if ((error ?? liveError) is { } message)
+    {
+        <p class="notice danger" role="alert">@message</p>
+    }
 
     @if (loading)
     {
-        <p role="status">Loading prediction…</p>
+        <p role="status">Loading busy hours…</p>
     }
-    else if (error is not null)
+    else
     {
-        <p class="notice danger" role="alert">@error</p>
-    }
-    else if (prediction is { } result)
-    {
+        var cells = Cells();
+        var best = cells.Where(cell => cell.Shown is not null).OrderByDescending(cell => cell.Shown).FirstOrDefault();
+
         <dl class="peak-summary">
-            <div><dt>Busiest hour</dt><dd>@Hour(result.PeakHour) WIB</dd></div>
-            <div><dt>Predicted occupancy then</dt><dd>@Percent(result.PeakRate)</dd></div>
-            <div><dt>Busy hours (@Percent(BusyRate) or more)</dt><dd>@BusyHours(result.HourlyRates)</dd></div>
+            <div><dt>Busiest hour</dt><dd>@(best is null ? "No data" : $"{Hour(best.Hour)} · {Percent(best.Shown)}")</dd></div>
+            <div><dt>Busy hours (@Percent(BusyRate) or more)</dt><dd>@BusyRanges(cells)</dd></div>
         </dl>
 
-        <div class="peak-chart" aria-hidden="true">
-            @for (var hour = 0; hour < result.HourlyRates.Count; hour++)
+        <div class="peak-legend" aria-hidden="true">
+            <span><i class="peak-key recorded"></i>Recorded</span>
+            <span><i class="peak-key now"></i>Now</span>
+            <span><i class="peak-key predicted"></i>Predicted</span>
+        </div>
+
+        <div class="peak-chart" role="group" aria-label="Occupancy by hour; select an hour for details">
+            @foreach (var cell in cells)
             {
-                var rate = result.HourlyRates[hour];
-                <div class="peak-column">
-                    <div class="peak-track">
-                        <div class="peak-bar @(rate >= BusyRate ? "busy" : null)" style="@Height(rate)"
-                             title="@($"{Hour(hour)} WIB · {Percent(rate)}")"></div>
-                    </div>
-                    <span>@(hour % 3 == 0 ? hour.ToString("00") : "")</span>
-                </div>
+                <button type="button" class="@ColumnClass(cell)" aria-label="@Describe(cell)"
+                        aria-pressed="@Pressed(cell.Hour == selectedHour)" @onclick="() => selectedHour = cell.Hour">
+                    <span class="peak-track">
+                        <span class="peak-bar" style="@Height(cell.Shown)">
+                            <span class="peak-tip" aria-hidden="true">
+                                <strong>@Hour(cell.Hour)–@Hour(cell.Hour + 1)</strong>
+                                <span>@KindText(cell)</span>
+                                <span>@Value(cell.Shown)</span>
+                            </span>
+                        </span>
+                    </span>
+                    <span class="peak-label">@(cell.Hour % 3 == 0 ? cell.Hour.ToString("00") : "")</span>
+                </button>
             }
         </div>
 
-        <details>
-            <summary>View predicted values</summary>
-            <div class="admin-table-region" tabindex="0" role="region" aria-label="Predicted occupancy by hour">
-                <table class="table admin-table">
-                    <thead><tr><th scope="col">Hour (WIB)</th><th scope="col">Predicted occupancy</th></tr></thead>
-                    <tbody>
-                        @for (var hour = 0; hour < result.HourlyRates.Count; hour++)
-                        {
-                            <tr><th scope="row">@Hour(hour)</th><td>@Percent(result.HourlyRates[hour])</td></tr>
-                        }
-                    </tbody>
-                </table>
+        var chosen = cells[selectedHour];
+        <div class="peak-detail" aria-live="polite">
+            <div class="peak-detail-nav">
+                <button type="button" class="btn btn-ui btn-sm" aria-label="Previous hour" disabled="@(selectedHour == 0)"
+                        @onclick="() => selectedHour--">&#8249;</button>
+                <h3>@Hour(chosen.Hour)–@Hour(chosen.Hour + 1) WIB · @ZoneTitle</h3>
+                <button type="button" class="btn btn-ui btn-sm" aria-label="Next hour" disabled="@(selectedHour == 23)"
+                        @onclick="() => selectedHour++">&#8250;</button>
             </div>
-        </details>
+            <dl class="peak-summary">
+                @if (chosen.Kind == HourKind.Now)
+                {
+                    <div><dt>Live now</dt><dd>@Value(chosen.Live)</dd></div>
+                }
+                @if (chosen.Kind != HourKind.Future)
+                {
+                    <div><dt>@(chosen.Kind == HourKind.Now ? "Recorded so far" : "Recorded")</dt><dd>@Value(chosen.Recorded)</dd></div>
+                }
+                <div><dt>Predicted</dt><dd>@Value(chosen.Predicted)</dd></div>
+            </dl>
+
+            @if (zoneId is null)
+            {
+                <ul class="peak-by-zone">
+                    @foreach (var zone in zones)
+                    {
+                        var cell = ZoneCells(zone)[selectedHour];
+                        <li>
+                            <button type="button" class="btn btn-ui btn-sm" @onclick="() => zoneId = zone.Id">@ShortName(zone.Name)</button>
+                            <span>@Value(cell.Shown, zone.TotalCapacity) · @KindText(cell)</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
     }
 </section>
 
 @code {
     private const double BusyRate = 0.7;
+    private const int DaysBack = 30;
+    private const int DaysAhead = 7;
+    private static readonly TimeSpan LiveInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan HistoryInterval = TimeSpan.FromMinutes(1);
 
-    [Parameter, EditorRequired]
-    public Guid ZoneId { get; set; }
-
-    private string day = TodayType();
-    private Guid loadedZoneId;
-    private bool loading;
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly Dictionary<(Guid Zone, string Day), double?[]> predictions = [];
+    private Dictionary<Guid, double?[]> recorded = [];
+    private List<ZoneDto> zones = [];
+    private Guid? zoneId;
+    private DateOnly date = DateOnly.FromDateTime(DateTime.UtcNow + HourlyOccupancy.LocalOffset);
+    private int selectedHour = (DateTime.UtcNow + HourlyOccupancy.LocalOffset).Hour;
+    private DateTime historyLoadedAt;
+    private int request;
+    private bool loading = true;
     private string? error;
-    private OccupancyPredictionDto? prediction;
+    private string? liveError;
 
-    protected override async Task OnParametersSetAsync()
+    private static DateTime LocalNow => DateTime.UtcNow + HourlyOccupancy.LocalOffset;
+    private static DateOnly Today => DateOnly.FromDateTime(LocalNow);
+    private static DateOnly FirstDate => Today.AddDays(-DaysBack);
+    private static DateOnly LastDate => Today.AddDays(DaysAhead);
+
+    private string ZoneTitle => zones.FirstOrDefault(zone => zone.Id == zoneId)?.Name ?? "All zones";
+
+    protected override async Task OnInitializedAsync()
     {
-        if (ZoneId != Guid.Empty && ZoneId != loadedZoneId)
-            await LoadAsync();
+        await RefreshZonesAsync();
+        await LoadDayAsync();
+        _ = RefreshWhileOpenAsync();
     }
 
-    private async Task LoadAsync()
+    private async Task RefreshZonesAsync()
     {
-        var zone = loadedZoneId = ZoneId;
-        var requestedDay = day;
-        loading = true;
-        error = null;
-        var result = await Api.GetAsync<OccupancyPredictionDto>($"api/predictions/zones/{zone}?day={requestedDay}");
+        var result = await Api.GetAsync<List<ZoneDto>>("api/parking/zones");
+        if (result.Value is { } current)
+            zones = current.OrderBy(zone => zone.Name).ToList();
+        liveError = result.Error?.Message;
+    }
+
+    // Live values every few seconds; today's recorded hours once a minute.
+    private async Task RefreshWhileOpenAsync()
+    {
+        using var timer = new PeriodicTimer(LiveInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(lifetime.Token))
+            {
+                await RefreshZonesAsync();
+                if (!loading && DateTime.UtcNow - historyLoadedAt >= HistoryInterval
+                    && (date == Today || historyLoadedAt == DateTime.MinValue))
+                    await LoadDayAsync(quiet: true);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was closed.
+        }
+    }
+
+    private Task ChangeDateAsync(ChangeEventArgs args) =>
+        DateOnly.TryParseExact(args.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var value)
+        && value >= FirstDate && value <= LastDate
+            ? SelectDateAsync(value)
+            : Task.CompletedTask;
+
+    private Task SelectDateAsync(DateOnly value)
+    {
+        date = value;
+        return LoadDayAsync();
+    }
+
+    private async Task LoadDayAsync(bool quiet = false)
+    {
+        var current = ++request;
+        var day = date;
+        if (!quiet)
+        {
+            loading = true;
+            error = null;
+        }
+
+        var dayType = DayType(day);
+        var (from, to) = HourlyOccupancy.UtcWindow(day);
+        if (to > DateTime.UtcNow)
+            to = DateTime.UtcNow;
+
+        // All zones are asked at the same time, so a day appears after about one round trip.
+        var answers = await Task.WhenAll(zones.Select(zone => LoadZoneAsync(zone.Id, day, dayType, from, to)));
 
         // A newer request wins over a late answer.
-        if (zone != loadedZoneId || requestedDay != day)
+        if (current != request || lifetime.IsCancellationRequested)
             return;
-        prediction = result.Value;
-        error = result.Error?.Message;
+        var history = new Dictionary<Guid, double?[]>();
+        foreach (var answer in answers)
+        {
+            // A failed refresh keeps the values already shown for that zone.
+            if (answer.Recorded is { } rates)
+                history[answer.Zone] = rates;
+            else if (quiet && recorded.TryGetValue(answer.Zone, out var previous))
+                history[answer.Zone] = previous;
+        }
+
+        recorded = history;
+        error = answers.Select(answer => answer.Error).FirstOrDefault(message => message is not null);
+        // After a failure the next refresh tries again at once.
+        historyLoadedAt = error is null ? DateTime.UtcNow : DateTime.MinValue;
         loading = false;
     }
 
-    private static string TodayType() => DateTime.UtcNow.AddHours(7).DayOfWeek switch
+    private async Task<(Guid Zone, double?[]? Recorded, string? Error)> LoadZoneAsync(
+        Guid zone, DateOnly day, string dayType, DateTime from, DateTime to)
+    {
+        double?[]? rates = null;
+        string? failure = null;
+        if (from < to)
+        {
+            var series = await Api.GetAsync<ZoneHistoryDto>(
+                $"api/history/zones/{zone}?bucket=hour&from={Stamp(from)}&to={Stamp(to)}");
+            if (series.Value is { } history)
+                rates = HourlyOccupancy.Recorded(day, history.Points);
+            failure = series.Error?.Message;
+        }
+
+        if (!predictions.ContainsKey((zone, dayType)))
+        {
+            var prediction = await Api.GetAsync<OccupancyPredictionDto>($"api/predictions/zones/{zone}?day={dayType}");
+            if (prediction.Value is { } value)
+                predictions[(zone, dayType)] = value.HourlyRates.Select(rate => (double?)rate).ToArray();
+            else
+                failure ??= prediction.Error?.Message;
+        }
+
+        return (zone, rates, failure);
+    }
+
+    private static string DayType(DateOnly day) => day.DayOfWeek switch
     {
         DayOfWeek.Saturday => "saturday",
         DayOfWeek.Sunday => "sunday",
         _ => "weekday"
     };
 
-    private static string Hour(int hour) => $"{hour:00}:00";
+    private IReadOnlyList<HourCell> ZoneCells(ZoneDto zone)
+    {
+        var known = zone.OccupiedSpots + zone.AvailableSpots;
+        double? live = known == 0 ? null : zone.OccupiedSpots / (double)known;
+        return HourlyOccupancy.Build(date, LocalNow, RecordedOf(zone), PredictedOf(zone), live);
+    }
 
-    private static string Percent(double rate) => rate.ToString("P0", CultureInfo.InvariantCulture);
+    private IReadOnlyList<HourCell> Cells()
+    {
+        if (zones.FirstOrDefault(zone => zone.Id == zoneId) is { } selected)
+            return ZoneCells(selected);
 
-    private static string Height(double rate) =>
-        "height: " + (rate * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+        var live = LiveSlots();
+        return HourlyOccupancy.Build(date, LocalNow,
+            HourlyOccupancy.Combine(zones.Select(zone => (zone.TotalCapacity, (IReadOnlyList<double?>)RecordedOf(zone))).ToList()),
+            HourlyOccupancy.Combine(zones.Select(zone => (zone.TotalCapacity, (IReadOnlyList<double?>)PredictedOf(zone))).ToList()),
+            live.Known == 0 ? null : live.Occupied / (double)live.Known);
+    }
+
+    private double?[] RecordedOf(ZoneDto zone) =>
+        recorded.GetValueOrDefault(zone.Id) ?? new double?[HourlyOccupancy.Hours];
+
+    private double?[] PredictedOf(ZoneDto zone) =>
+        predictions.GetValueOrDefault((zone.Id, DayType(date))) ?? new double?[HourlyOccupancy.Hours];
+
+    private (int Occupied, int Free, int Unknown, int Total, int Known) LiveSlots()
+    {
+        var chosen = zones.Where(zone => zoneId is null || zone.Id == zoneId).ToList();
+        var occupied = chosen.Sum(zone => zone.OccupiedSpots);
+        var free = chosen.Sum(zone => zone.AvailableSpots);
+        return (occupied, free, chosen.Sum(zone => zone.UnknownSpots), chosen.Sum(zone => zone.TotalCapacity), occupied + free);
+    }
+
+    private string Value(double? rate) =>
+        Value(rate, zones.Where(zone => zoneId is null || zone.Id == zoneId).Sum(zone => zone.TotalCapacity));
+
+    private static string Value(double? rate, int slots) =>
+        rate is { } share ? $"{Percent(share)} (about {Math.Round(share * slots)} of {slots} slots)" : "No data";
+
+    private string Describe(HourCell cell) => $"{Hour(cell.Hour)}, {KindText(cell)}, {Value(cell.Shown)}";
+
+    private static string KindText(HourCell cell) => cell switch
+    {
+        { Shown: null } => "No data",
+        { IsEstimate: true } => "Predicted",
+        { Kind: HourKind.Now, Live: not null } => "Live now",
+        { Kind: HourKind.Now } => "Recorded so far",
+        _ => "Recorded"
+    };
+
+    private string ColumnClass(HourCell cell)
+    {
+        var kind = cell.IsEstimate ? "predicted" : cell.Kind == HourKind.Now ? "now" : "recorded";
+        var edge = cell.Hour < 4 ? "start" : cell.Hour > 19 ? "end" : "";
+        var chosen = cell.Hour == selectedHour ? "selected" : "";
+        return $"peak-column {kind} {edge} {chosen}";
+    }
+
+    private string ZoneClass(Guid? id) => id == zoneId ? "btn btn-ui btn-sm btn-ui-primary" : "btn btn-ui btn-sm";
+
+    private static string Pressed(bool value) => value ? "true" : "false";
+
+    // "Teknik Kimia Parking" is shown as "Teknik Kimia" to keep the buttons short.
+    private static string ShortName(string name) =>
+        name.EndsWith(" Parking", StringComparison.Ordinal) ? name[..^" Parking".Length] : name;
+
+    private static string Iso(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Stamp(DateTime utc) => utc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+
+    private static string Hour(int hour) => $"{hour % 24:00}:00";
+
+    private static string Percent(double? rate) => (rate ?? 0).ToString("P0", CultureInfo.InvariantCulture);
+
+    private static string Height(double? rate) =>
+        "height: " + ((rate ?? 0) * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
     // Consecutive busy hours are shown as one range, for example 09:00–15:00.
-    private static string BusyHours(IReadOnlyList<double> rates)
+    private static string BusyRanges(IReadOnlyList<HourCell> cells)
     {
         var ranges = new List<string>();
-        for (var hour = 0; hour < rates.Count; hour++)
+        for (var hour = 0; hour < cells.Count; hour++)
         {
-            if (rates[hour] < BusyRate)
+            if (!(cells[hour].Shown >= BusyRate))
                 continue;
             var start = hour;
-            while (hour + 1 < rates.Count && rates[hour + 1] >= BusyRate)
+            while (hour + 1 < cells.Count && cells[hour + 1].Shown >= BusyRate)
                 hour++;
             ranges.Add($"{Hour(start)}–{Hour(hour + 1)}");
         }
 
         return ranges.Count == 0 ? "None" : string.Join(", ", ranges);
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
     }
 }

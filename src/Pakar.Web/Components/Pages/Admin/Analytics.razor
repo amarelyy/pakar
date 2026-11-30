@@ -138,7 +138,7 @@
             </section>
         }
 
-        <PeakHours ZoneId="appliedZoneId" />
+        <PeakHours />
     }
 </AdminOnly>
 
@@ -147,7 +147,6 @@
 
     private List<ZoneAdminDto> zones = [];
     private Guid zoneId;
-    private Guid appliedZoneId;
     private string bucket = "hour";
     private bool loadingZones = true;
     private bool loadingHistory;
@@ -190,7 +189,6 @@
 
         loadingHistory = true;
         historyError = null;
-        appliedZoneId = zoneId;
         var result = await Api.GetAsync<ZoneHistoryDto>($"api/history/zones/{zoneId}?bucket={bucket}");
         history = result.Value;
         historyError = result.Error?.Message;

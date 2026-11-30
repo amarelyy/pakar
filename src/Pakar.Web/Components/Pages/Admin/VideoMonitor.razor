@@ -94,7 +94,6 @@
         loading = false;
     }
 
-    // Slot outlines let the tiles color each space; without them the AI boxes are still shown.
     private async Task LoadSlotsAsync()
     {
         try
@@ -103,7 +102,7 @@
         }
         catch (HttpRequestException ex)
         {
-            slotsError = "Slot outlines could not be loaded, so only the AI boxes are shown. " + ex.Message;
+            slotsError = "AI detection requires slot outlines. The outlines could not be loaded. " + ex.Message;
         }
     }
 

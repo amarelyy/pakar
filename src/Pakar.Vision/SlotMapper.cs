@@ -27,9 +27,15 @@ public sealed class SlotMapper
         this.slots = slots; this.minConfidence = minConfidence; this.minIou = minIou; this.conflictMargin = conflictMargin;
     }
 
-    public Dictionary<int, Observation> Map(IReadOnlyList<BoundingBoxDto> detections)
+    public Dictionary<int, Observation> Map(IReadOnlyList<BoundingBoxDto> detections) =>
+        MapWithMatches(detections).Observations;
+
+    /// <summary>Returns the slot observations and the detections assigned to a slot.</summary>
+    public (Dictionary<int, Observation> Observations, IReadOnlyList<BoundingBoxDto> MatchedBoxes) MapWithMatches(
+        IReadOnlyList<BoundingBoxDto> detections)
     {
         var hits = slots.ToDictionary(s => s.SpotId, _ => new Dictionary<string, double>());
+        var matchedBoxes = new List<BoundingBoxDto>();
         foreach (var d in detections)
         {
             if (d.Label is not ("empty" or "occupied") || !float.IsFinite(d.Confidence) || d.Confidence < minConfidence ||
@@ -44,9 +50,13 @@ public sealed class SlotMapper
                 double iou = PolygonOverlap.Iou(slot.Polygon, x1, y1, x2, y2);
                 if (iou >= minIou && iou > bestIou) { best = slot.SpotId; bestIou = iou; }
             }
-            if (best is { } id) hits[id][d.Label] = Math.Max(hits[id].GetValueOrDefault(d.Label), d.Confidence);
+            if (best is { } id)
+            {
+                hits[id][d.Label] = Math.Max(hits[id].GetValueOrDefault(d.Label), d.Confidence);
+                matchedBoxes.Add(d);
+            }
         }
-        return hits.ToDictionary(kv => kv.Key, kv =>
+        var observations = hits.ToDictionary(kv => kv.Key, kv =>
         {
             var labels = kv.Value;
             if (labels.Count == 0) return new Observation(null, 0, "no_matching_detection");
@@ -55,5 +65,6 @@ public sealed class SlotMapper
             var best = labels.MaxBy(p => p.Value);
             return new Observation(best.Key == "empty" ? "available" : "occupied", best.Value, null);
         });
+        return (observations, matchedBoxes);
     }
 }

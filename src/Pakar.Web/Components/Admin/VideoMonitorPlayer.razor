@@ -95,7 +95,7 @@
         </div>
         <div class="monitor-control-group" role="group" aria-label="@("AI detection on " + Source.ZoneName)">
             <span class="monitor-control-label">AI</span>
-            <button type="button" class="btn btn-sm monitor-control @(aiOn ? "ai-on" : "primary")" disabled="@(!ready || busy)"
+            <button type="button" class="btn btn-sm monitor-control @(aiOn ? "ai-on" : "primary")" disabled="@(!ready || busy || (!aiOn && !HasSlots))"
                     @onclick="ToggleAiAsync" aria-pressed="@(aiOn ? "true" : "false")"
                     aria-label="@((aiOn ? "Stop AI detection on " : "Start AI detection on ") + Source.ZoneName)">
                 @if (aiOn)
@@ -119,13 +119,13 @@
             <div class="monitor-feeder-options">
                 <div class="form-check form-switch">
                     <input id="@($"send-{playerKey}")" class="form-check-input" type="checkbox" role="switch"
-                           checked="@sendResults" disabled="@(Slots is null)" @onchange="OnSendChanged" />
+                           checked="@sendResults" disabled="@(!HasSlots)" @onchange="OnSendChanged" />
                     <label class="form-check-label" for="@($"send-{playerKey}")">Send results to the API</label>
                 </div>
                 <p class="monitor-hint">
-                    @if (Slots is null)
+                    @if (!HasSlots)
                     {
-                        @:Draw the slot outlines of this source in the polygon editor before sending results.
+                        @:Draw the slot outlines of this source in the polygon editor to enable AI detection.
                     }
                     else
                     {
@@ -190,13 +190,11 @@
     private string? lastSentText, localName;
     private long localSize;
 
-    private string AiStatus => aiError ?? (aiOn
-        ? Detector.Provider is null ? "Starting AI detection…" : Summary()
-        : "Press Play AI to detect parking spaces.");
+    private bool HasSlots => Slots is { Slots.Count: > 0 };
 
-    private string Summary() => Slots is null || frames == 0
-        ? $"AI detection on · {boxes.Count} boxes"
-        : $"AI detection on · {occupied} occupied · {available} free";
+    private string AiStatus => aiError ?? (aiOn
+        ? Detector.Provider is null ? "Starting AI detection…" : $"AI detection on · {occupied} occupied · {available} free"
+        : HasSlots ? "Press Play AI to detect parking spaces." : "Draw slot outlines to enable AI detection.");
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -325,7 +323,7 @@
 
     private async Task StartAiAsync()
     {
-        if (!ready || loop is not null)
+        if (!ready || loop is not null || Slots is not { Slots.Count: > 0 } source)
             return;
 
         busy = true;
@@ -336,7 +334,7 @@
         {
             await Detector.LoadAsync();
             loopStop = new CancellationTokenSource();
-            loop = RunAsync(loopStop.Token);
+            loop = RunAsync(source, loopStop.Token);
         }
         catch (JSException)
         {
@@ -373,14 +371,10 @@
     }
 
     // Same sequence as VideoSourceWorker: detect, map to slots, debounce, then send changes and heartbeats.
-    private async Task RunAsync(CancellationToken ct)
+    private async Task RunAsync(WorkerSourceDto source, CancellationToken ct)
     {
         await Task.Yield();
         var options = AiSettings.Value;
-        var source = Slots;
-        var mapper = source is null ? null : new SlotMapper(source.Slots);
-        var tracker = source is null ? null : new OccupancyTracker(source.Slots,
-            availableConfirmationConfidence: options.AvailableConfirmationConfidence);
         long started = Clock.GetTimestamp();
         double lastSentAt = double.NegativeInfinity, lastVideoTime = -1;
         string[] publishedStates = [];
@@ -388,6 +382,9 @@
 
         try
         {
+            var mapper = new SlotMapper(source.Slots);
+            var tracker = new OccupancyTracker(source.Slots,
+                availableConfirmationConfidence: options.AvailableConfirmationConfidence);
             while (!ct.IsCancellationRequested)
             {
                 long tick = Clock.GetTimestamp();
@@ -395,54 +392,52 @@
                 if (frame is not null && !ct.IsCancellationRequested)
                 {
                     (frameWidth, frameHeight) = (frame.Width, frame.Height);
-                    boxes = frame.Boxes;
+                    var (observations, matchedBoxes) = mapper.MapWithMatches(frame.Boxes);
+                    boxes = matchedBoxes;
                     frames++;
                     lastMilliseconds = frame.Milliseconds;
 
-                    if (source is not null && tracker is not null && mapper is not null)
+                    double seconds = Clock.GetElapsedTime(started, tick).TotalSeconds;
+                    if (frame.VideoTime < lastVideoTime)
+                        tracker.ResetPending();
+                    lastVideoTime = frame.VideoTime;
+
+                    var result = tracker.Update(observations, seconds, source.ZoneCapacity);
+                    var confirmed = result.Confirmed.ToDictionary(slot => slot.SpotId);
+                    slotStatus = confirmed.ToDictionary(slot => slot.Key, slot => slot.Value.Status);
+                    occupied = confirmed.Values.Count(slot => slot.Status == "occupied");
+                    available = confirmed.Values.Count(slot => slot.Status == "available");
+                    undecided = source.Slots.Count - confirmed.Count;
+
+                    sending = sendResults;
+                    if (sendResults)
                     {
-                        double seconds = Clock.GetElapsedTime(started, tick).TotalSeconds;
-                        if (frame.VideoTime < lastVideoTime)
-                            tracker.ResetPending();
-                        lastVideoTime = frame.VideoTime;
-
-                        var result = tracker.Update(mapper.Map(frame.Boxes), seconds, source.ZoneCapacity);
-                        var confirmed = result.Confirmed.ToDictionary(slot => slot.SpotId);
-                        slotStatus = confirmed.ToDictionary(slot => slot.Key, slot => slot.Value.Status);
-                        occupied = confirmed.Values.Count(slot => slot.Status == "occupied");
-                        available = confirmed.Values.Count(slot => slot.Status == "available");
-                        undecided = source.Slots.Count - confirmed.Count;
-
-                        sending = sendResults;
-                        if (sendResults)
+                        var states = source.Slots.Select(slot => confirmed.TryGetValue(slot.SpotId, out var reading)
+                            ? reading.Status
+                            : ObservedOccupancy.Unknown).ToArray();
+                        var changed = !states.SequenceEqual(publishedStates);
+                        if (changed || seconds - lastSentAt >= options.HeartbeatSeconds)
                         {
-                            var states = source.Slots.Select(slot => confirmed.TryGetValue(slot.SpotId, out var reading)
-                                ? reading.Status
-                                : ObservedOccupancy.Unknown).ToArray();
-                            var changed = !states.SequenceEqual(publishedStates);
-                            if (changed || seconds - lastSentAt >= options.HeartbeatSeconds)
+                            var now = Clock.GetUtcNow();
+                            var kind = changed ? "change" : "heartbeat";
+                            // Include unknown slots so previous confirmed readings cannot count as current evidence.
+                            var spots = source.Slots.Select((slot, index) => new
                             {
-                                var now = Clock.GetUtcNow();
-                                var kind = changed ? "change" : "heartbeat";
-                                // Include unknown slots so previous confirmed readings cannot count as current evidence.
-                                var spots = source.Slots.Select((slot, index) => new
-                                {
-                                    slot.SpotId, slot.SpotNumber, source.AreaId, source.CameraId,
-                                    Status = states[index],
-                                    Confidence = confirmed.GetValueOrDefault(slot.SpotId)?.Confidence ?? 0,
-                                    timestamp = now
-                                }).ToList();
-                                await Feeder.PostDetectionsAsync(new { source.CameraId, source.AreaId, type = kind, timestamp = now, spots }, ct);
-                                publishedStates = states;
-                                lastSentAt = seconds;
-                                sent++;
-                                lastSentText = $"{kind} at {now.LocalDateTime:HH:mm:ss}";
-                            }
+                                slot.SpotId, slot.SpotNumber, source.AreaId, source.CameraId,
+                                Status = states[index],
+                                Confidence = confirmed.GetValueOrDefault(slot.SpotId)?.Confidence ?? 0,
+                                timestamp = now
+                            }).ToList();
+                            await Feeder.PostDetectionsAsync(new { source.CameraId, source.AreaId, type = kind, timestamp = now, spots }, ct);
+                            publishedStates = states;
+                            lastSentAt = seconds;
+                            sent++;
+                            lastSentText = $"{kind} at {now.LocalDateTime:HH:mm:ss}";
                         }
-                        else
-                        {
-                            publishedStates = [];
-                        }
+                    }
+                    else
+                    {
+                        publishedStates = [];
                     }
                 }
 
@@ -460,6 +455,7 @@
                 ? "Results could not be sent: " + ex.Message
                 : "AI detection stopped: " + ex.Message;
             sendResults = sending = aiOn = false;
+            boxes = [];
             loop = null;
             loopStop?.Dispose();
             loopStop = null;

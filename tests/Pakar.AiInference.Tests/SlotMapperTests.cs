@@ -65,15 +65,22 @@ public class SlotMapperTests
     }
 
     [Fact]
-    public void LowConfidenceAndCentreOutsideAreIgnored()
+    public void OnlyBoxesMatchedToAnRoiAreReturnedForDisplay()
     {
         var mapper = new SlotMapper(Slots());
-        var result = mapper.Map(
+        BoundingBoxDto inside = new(.12f, .12f, .26f, .26f, .90f, "occupied");
+        var (observations, boxes) = mapper.MapWithMatches(
         [
-            new(.12f, .12f, .26f, .26f, .05f, "occupied"),   // below 0.10
-            new(.45f, .45f, .10f, .10f, .90f, "occupied")    // centre outside every polygon
+            inside,
+            new(.62f, .12f, .26f, .26f, .05f, "occupied"), // below 0.10 confidence
+            new(.45f, .45f, .10f, .10f, .90f, "occupied"), // entirely outside
+            new(.50f, .12f, .18f, .26f, .90f, "occupied"), // overlaps B, but centre is outside
+            new(.70f, .20f, .04f, .04f, .90f, "occupied")  // centre inside B, but too little overlap
         ]);
-        Assert.All(result.Values, o => Assert.Null(o.Status));
+        Assert.Same(inside, Assert.Single(boxes));
+        Assert.Equal("occupied", observations[1].Status);
+        Assert.Null(observations[2].Status);
+        Assert.Null(observations[3].Status);
     }
 
     [Fact]

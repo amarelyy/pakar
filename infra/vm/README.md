@@ -24,6 +24,9 @@ Replace every `<...>`. Commands run on your computer (PowerShell, repository roo
   the zones of that database.
 - Only to load the four demo clips into a database: Python 3.11 or newer with `pip install opencv-python-headless`.
 
+After the first setup, steps 3 and 4 and the AI switch are one command each with
+[pakar-vm.ps1](pakar-vm.ps1); see [run and operate](../../docs/operations.md).
+
 ## Database and videos
 
 Do this before the first start with a new database or a new version.

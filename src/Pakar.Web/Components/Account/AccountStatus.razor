@@ -21,7 +21,11 @@ else
             <span class="account-role">Admin</span>
         }
     </span>
-    <NavLink class="btn btn-ui btn-ui-quiet btn-sm" href="reports">My Reports</NavLink>
+    @* Admins review every report under Admin → Parking reports, so "My Reports" is for regular users only. *@
+    @if (!user.IsAdmin)
+    {
+        <NavLink class="btn btn-ui btn-ui-quiet btn-sm" href="reports">My Reports</NavLink>
+    }
     <NavLink class="btn btn-ui btn-ui-quiet btn-sm" href="account/password">Change password</NavLink>
     <button type="button" class="btn btn-ui btn-sm" @onclick="LogoutAsync">Log out</button>
 }

@@ -12,8 +12,12 @@ https://www.figma.com/design/Auql4Y3M0MsSFPgexF73C1/PAKAR?node-id=2-2&t=FBpHGCQJ
 
 ## How it fits together
 
-The target is one Azure virtual machine that runs the web app, the API and the video worker with Docker Compose, with the
-database on Neon. **It is prepared and rehearsed, not deployed yet.** Until then the earlier Vercel site stays online.
+PAKAR runs on one Azure virtual machine with Docker Compose (web app, API and video worker); the database is on Neon.
+
+Live site: https://pakar-iup-dua.indonesiacentral.cloudapp.azure.com
+
+The demo uses recorded videos, and the analytics history is partly simulated. See the
+[limits of the AI](docs/operations.md#read-first-limits-of-the-ai) and the [accuracy of the models](docs/ai/accuracy.md).
 
 ```
 Browser --HTTPS--> Virtual machine (Ubuntu, Docker Compose)
@@ -30,7 +34,7 @@ Browser --HTTPS--> Virtual machine (Ubuntu, Docker Compose)
 | Database | PostgreSQL | Neon; separate branches for production and rehearsal |
 | Images | Built and published by GitHub Actions | `ghcr.io` |
 
-Deployment guide: [infra/vm/README.md](infra/vm/README.md). Endpoints: [docs/api-reference.md](docs/api-reference.md).
+How to run and operate it: [docs/operations.md](docs/operations.md). First-time server setup: [infra/vm/README.md](infra/vm/README.md). Endpoints: [docs/api-reference.md](docs/api-reference.md).
 Current progress, status and open work: [docs/current-progress](docs/current-progress/README.md).
 
 ## Run it locally
@@ -119,7 +123,7 @@ the compose file replaces every entry with `SITE_URL`; the web app and the API s
 ## Deployment
 
 1. Every push to the `azure` branch runs the tests and publishes the three images (`.github/workflows`).
-2. The server is set up and updated with the scripts in `infra/vm`; the full steps are in
+2. The server is updated with `infra/vm/pakar-vm.ps1` ([run and operate](docs/operations.md)); the first setup is in
    [infra/vm/README.md](infra/vm/README.md).
 3. Settings and secrets live in `infra/vm/.env.production` on the deploying computer and in `.env` on the server; neither
    is in git.

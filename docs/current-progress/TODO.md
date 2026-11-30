@@ -7,82 +7,47 @@
 The web app, the API and the AI all run on the Azure virtual machine; the database is on Neon. Older plans are in
 [the archive](../archive/todo-history.md).
 
-### Before the deployment
+### Before the presentation
 
-- [ ] Ask the course assistant: DNS label, ports 80 and 443, and whether the machine may be tested before the day before
-      the presentation
-- [ ] Check the virtual machine against the course rules (name, `Standard_B2ls_v2`, Ubuntu, one disk of at most 32 GiB,
-      one Standard public IP) without starting it
-- [ ] Set the DNS label and the inbound rules (needs the assistant's permission)
-- [x] Record the presentation date: 2026-12-01
-- [x] Map polling instead of SignalR is accepted by the team, 2026-11-30
-- [ ] Confirm with the lecturer: recorded video instead of live CCTV
-- [ ] Decide go or no-go
+- [ ] Open the site on a phone with mobile data after the latest deployment
+- [ ] About 30 minutes before: start the AI and check that the map changes ([checklist](../operations.md#presentation-checklist))
+- [ ] Prepare the answers on the known limits: FR 1, demo recordings, simulated history, prediction prototype
 
-### AI and video
+### Before grading
 
-- [x] Demo recordings and slot shapes: four clips, ten slots each, in `docs/ai/four-zone-10-rois` (they show one camera angle)
-- [x] Copy the clips to `artifacts/vm-assets/videos/` on the deploying computer, 2026-11-29
-- [x] Load the video names, reference images and slot shapes into the rehearsal and production databases, 2026-11-29
-- [ ] Confirm the source of the clips and that they may be published
-- [ ] Recordings of the real parking area of each zone, if the team gets them
-- [x] Run all videos for 30 minutes; record CPU and memory; check the inactive flag (FR 12), 2026-11-29
-- [ ] Time the delay from a change in the video to the map (FR 1). FR 1 is set aside for now, 2026-11-30
-- [ ] Confirm the model: the file is YOLOv8n, the project documents say YOLO26n
-- [ ] Measure the accuracy (precision and recall) on labelled frames
-- [ ] Measure again on the virtual machine (2 vCPU)
-- [ ] Update within 5 seconds (FR 1): estimated 8 to 11 seconds with the four demo recordings on 2026-11-29
-- [ ] Bring the worker below one CPU core (measured 121 % mean). Options to discuss: smaller recordings (for example
-      640x360; the slot shapes are relative and stay valid) or reading the video in order instead of seeking for every sample
-
-### Web verification on the Azure VM
-
-Search, alternatives, report submission and report status are restored in the responsive map. The zone boxes remain, and the browser polls every two seconds. A toast confirms a submitted report (FR 6).
-
-- [ ] Time the search and alternate-zone response with the actual Azure VM and Neon database.
-- [ ] Verify the report submission, status, and admin decision on the VM.
-- [ ] Verify mobile map gestures and admin video playback over HTTPS.
-
-### Other fixes
-
-- [x] Map labels and the zone list show a dash until the first source update.
-- [x] Link the user, video source, report, polygon, feeder and video monitor pages from the admin home.
-- [x] Reuse `UserReportForm.razor` and `ParkingMapState.cs` in the responsive map.
-- [x] Save the inactive state of a camera (FR 12), 2026-11-28
-- [ ] Video worker: with a missing or wrong model, stay up and report the error instead of exiting
-- [x] Seed zones, spots and cameras in one transaction and respect archived zones.
-- [x] Limit repeated login and registration attempts, 2026-11-28
-- [x] API to change your own password and for an admin to reset one, 2026-11-28
-- [x] Web pages to change and to reset a password, 2026-11-29 (`/account/password` and "Set password" on Admin → Users)
-- [ ] Decide whether the videos and the model stay downloadable from the web server
-
-### Deployment and closing
-
-- [ ] Set the DNS label, open ports 80 and 443, add the deploy computer's SSH public key (machine side)
-- [ ] After deploying, stop the AI worker until shortly before the presentation ([guide](../../infra/vm/README.md#on-the-presentation-day))
-- [x] Apply migration `AddZoneMapArea` to the rehearsal database, 2026-11-29
-- [x] Apply migration `AddZoneMapArea` to production, 2026-11-29
-- [ ] Before deploying, set `IMAGE_TAG` in `infra/vm/.env.production` to the latest commit whose `images` run passed
-      (set to `6644302` on 2026-11-30)
-      (set to `fe7aeac` on 2026-11-29)
-- [ ] Deploy from one day before the presentation ([deployment guide](../../infra/vm/README.md))
-- [ ] Verify on the machine: HTTPS, closed test routes, FR 1 to FR 17, timing, resources
-- [ ] Have a teammate follow the runbook
+- [ ] Walk through FR 3 and FR 5 to 17 on the virtual machine with test data, including FR 12
+- [ ] Force a full zone and check the suggestion (FR 4)
+- [ ] Time a rollback to an older version
+- [ ] Have a teammate follow the guide
 - [ ] Show that a failing test turns the pipeline red
+- [ ] Confirm with the lecturer: recorded video instead of live CCTV
+- [ ] Decide whether the videos and the model stay downloadable from the web server
+- [ ] Decide on the rule items: zone area drawn with JavaScript, videos tracked in git, one older commit message
 - [ ] After grading: remove the secrets from the machine, delete the rehearsal database branch, take the Vercel site down
       or mark it as old
-- [ ] Make `azure` the default branch
 
-### Planned features, not built
+### Later
 
-- [ ] Availability prediction and the Plan page
-- [x] Analytics page for administrators (`/admin/analytics`), 2026-11-30; simulated history loaded into production
+- [ ] Update within 5 seconds (FR 1). Set aside by the owner on 2026-11-30 (estimated 8 to 11 seconds)
+- [ ] Bring the worker below one CPU core (about 1.25 cores measured on the machine)
+- [ ] Recordings of the real parking areas; then measure the detection accuracy again
+- [ ] Record the source of the demo clips and the training dataset
+- [ ] Video worker: with a missing or wrong model, stay up and report the error instead of exiting
+- [ ] Prediction and busy hours for drivers, and the Plan page
+- [ ] Train the prediction on real data and compare it with the plain average
 - [ ] Analytics: count the time a slot was occupied instead of stored changes
-- [ ] Analytics: totals over all zones, and a "where I park most" view for users (needs a way for users to record parking)
-      daily occupancy; no page shows it)
-- [ ] Full-capacity alerts
-- [ ] Saved zones
-- [ ] Zone code search
-- [ ] Simultaneous view of all video sources. The admin monitor already switches between recordings.
-- [ ] Video upload to the server
-- [ ] GitHub Pages workflow
+- [ ] Remove the simulated history before collecting real data
+- [ ] Full-capacity alerts, saved zones, zone code search, video upload, GitHub Pages workflow
+
+### Done
+
+- [x] Deployed on the Azure virtual machine, checked against the course rules, ports and reboot, 2026-11-30
+- [x] Search and alternate-zone response timed on the machine (0.42 s and 0.51 s), 2026-11-30
+- [x] 30 minute run on the machine, 2026-11-30
+- [x] Demo recordings, slot shapes, database migrations and administrator on production, 2026-11-29
+- [x] Detection accuracy on the demo clips and prediction scores documented ([accuracy](../ai/accuracy.md)), 2026-11-30
+- [x] Model YOLOv8n accepted by the team, 2026-11-30
+- [x] Map polling instead of SignalR accepted by the team; presentation date 2026-12-01
+- [x] Analytics page, busy-hour prediction and busy-hours panel for administrators, 2026-11-30
+- [x] Camera inactive state saved (FR 12), login limits, password change and reset, 2026-11-28 and 29
+- [x] `azure` is the default branch on GitHub

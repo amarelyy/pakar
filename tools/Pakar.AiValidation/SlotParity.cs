@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Pakar.AiInference.Detection;
 using Pakar.Shared.Dtos;
+using Pakar.Vision;
 
 public static class SlotParity
 {

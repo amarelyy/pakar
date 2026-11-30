@@ -6,6 +6,7 @@ using Pakar.Shared.Dtos;
 
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true };
 if (args.Length == 2 && args[0] == "--slots") return SlotParity.Run(args[1]);
+if (args.Length == 5 && args[0] == "--accuracy") return await Accuracy.Run(args[1], args[2], args[3], args[4]);
 if (args.Length != 2) throw new ArgumentException("Usage: <onnx> <parity-frame-folder>");
 using var engine = new OnnxInferenceEngine(Options.Create(new ModelOptions { Path = args[0] }));
 var records = JsonSerializer.Deserialize<List<Frame>>(File.ReadAllText(Path.Combine(args[1], "python.json")), json)!;

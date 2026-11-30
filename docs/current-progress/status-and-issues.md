@@ -6,22 +6,36 @@ Open work is in [TODO.md](TODO.md); older checks are in [the archive](../archive
 
 | Area | State |
 | --- | --- |
-| Target | Web, API and AI on one Azure virtual machine with Docker Compose, database on Neon. Not deployed yet |
-| Build and tests | Build succeeds; 122 API, 32 AI and 14 web tests and the JavaScript test pass |
+| Target | **Deployed on 2026-11-30**: web, API and AI on one Azure virtual machine, database on Neon. https://pakar-iup-dua.indonesiacentral.cloudapp.azure.com |
+| Build and tests | Build succeeds; 129 API, 32 AI and 26 web tests and the JavaScript test pass (commit `ec339f5`) |
 | CI and images | `ci` and `images` workflows pass on GitHub; images are public |
 | Rehearsal | The deployment steps passed on test setups before the real machine (below) |
 | Web | Responsive boxed map with 2-second polling, zone search, alternatives and reporting; password change. Admin pages: zones, cameras, users, reports, polygons, feeder, video monitor and parking analytics |
-| AI | Slot model (YOLOv8n, `empty` and `occupied`) runs in the worker container; accuracy not measured |
-| Videos | Four demo recordings (one camera angle, ten slot shapes each) are set in the rehearsal and production databases. Measured on a test computer, not yet on the virtual machine |
-| Database | Neon. All seven migrations applied to rehearsal and production. Production holds the four faculty zones, their video settings and one active administrator |
+| AI | Slot model (YOLOv8n, `empty` and `occupied`) in the worker container, stopped on purpose until presenting. Accuracy: [accuracy.md](../ai/accuracy.md) |
+| Videos | Four demo recordings (one camera angle, ten slot shapes each) on the virtual machine and in both databases. Their source is not recorded |
+| Database | Neon. Seven migrations applied to rehearsal and production. Production holds the four faculty zones with data, one extra test zone without slots (added by the owner to try the admin pages), and one active administrator |
 
 Functional requirements:
 
 | State | Requirements |
 | --- | --- |
-| Implemented for local verification | FR 2 to 9 and FR 13 to 17; FR 12 checked with the demo recordings |
-| Partly | FR 1 (estimated 8 to 11 s instead of 5), FR 10 and 11 (working with the demo recordings on a test computer, not yet on the virtual machine) |
-| Not built (product goals) | Prediction, parking history for a single user, full-capacity alerts, saved zones |
+| Implemented, checked through the browser or API before deployment | FR 2 to 9 and FR 13 to 17; FR 12 with the demo recordings |
+| Partly | FR 1: estimated 8 to 11 s instead of 5, set aside by the owner. FR 10 and 11 work with the demo recordings. FR 2 and 4 timed on the virtual machine (below) |
+| Not built (product goals) | Prediction for drivers (it exists for administrators only), parking history for a single user, full-capacity alerts, saved zones, Plan page |
+
+## Virtual machine, 2026-11-30
+
+| Check | Result |
+| --- | --- |
+| Course rules | `iup-kelompok-2`, `Standard_B2ls_v2`, Ubuntu 24.04, one 30 GB Standard SSD, no data disk |
+| Ports | Only 22, 80 and 443 answer; HTTP redirects to HTTPS; test and Swagger routes give 404 |
+| Reboot | Web, API and AI healthy again without commands, checked after 3 minutes |
+| Search (FR 2), 95th percentile of 20 calls | 0.42 s (target 2 s) |
+| Alternate zone (FR 4), 95th percentile of 20 calls | 0.51 s (target 3 s); no full zone was forced |
+| 30 minute run with the AI | AI 122 to 126 % of one core, whole machine 38 to 64 %, AI memory at most 605 MiB of 2 GiB, no restart, no AI error |
+| Processor credits | The machine is burstable (30 % base); keep the AI stopped when not presenting |
+
+Not run on the machine: the FR 3 and FR 5 to 17 walk-through, FR 1 timing, FR 12, rollback timing.
 
 ## Feature walk-through, 2026-11-30
 
@@ -39,11 +53,12 @@ Not run: detection in the browser feeder (the page only opens).
 
 | Item | State |
 | --- | --- |
-| Page | `/admin/analytics`: one zone at a time, last 24 hours by hour or last 30 days by day |
+| Page | `/admin/analytics`: history per zone (last 24 hours or 30 days) and a busy-hours panel with all zones or one zone, any date from 30 days back to 7 days ahead, live value, recorded past and predicted future |
 | Data source | `GET /api/history/zones/{id}` from the stored detections |
 | **Simulated data** | On 2026-11-30 the production database received simulated history (30 days back and 36 hours ahead, one reading per slot every 30 minutes). It is not a measurement; say so when showing it. Rows are marked `SnapshotUrl = 'dummy'` and can be removed with `delete from "Detections" where "SnapshotUrl" = 'dummy';` |
 | Known limit | The API stores a detection only when a slot changes, and the page counts rows. With real data the percentage is not the share of time a zone was occupied |
-| Missing | Totals over all zones, comparison of zones, a view for a signed-in user |
+| Prediction | SVR model run by the API; trained on simulated data ([accuracy](../ai/accuracy.md)) |
+| Missing | Comparison of zones side by side, a view for signed-in users and guests |
 
 ## Speed with the demo recordings, 2026-11-29
 
@@ -73,7 +88,7 @@ Same setup, 2026-11-29.
 | Inactive camera (FR 12) | Saved as inactive 121 to 132 s after the worker stopped, map slots shown as unknown, still inactive after an API restart, active again 10 s after the worker started |
 
 Open: how to reduce the load (smaller recordings or a different way of reading them) is under discussion. The virtual
-machine is slower than the test computer. Not run: timing of FR 1 on the map, model accuracy.
+machine is slower than the test computer. Not run: timing of FR 1 on the map.
 
 ## Deployment rehearsal, 2026-11-28
 
@@ -93,7 +108,7 @@ Open:
 
 | Item | Detail |
 | --- | --- |
-| Real virtual machine | Not run: Azure commands, DNS label, certificate, firewall rules, real swap |
+| Real virtual machine | Deployed on 2026-11-30 (above) |
 | Parking videos | Four demo clips of one camera angle (added 2026-11-29); recordings of the real parking areas are not available |
 | FR 4 | Responds within the target; verify the suggestion with a full zone on the virtual machine |
 | Map page | Search, alternate-zone suggestions and the report form are restored; verify them over HTTPS on the Azure VM |

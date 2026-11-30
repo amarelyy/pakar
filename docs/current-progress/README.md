@@ -5,17 +5,17 @@ Start here to see where the project stands.
 | Read | What is in it |
 | --- | --- |
 | [TODO.md](TODO.md) | Everything still to be done |
-| [status-and-issues.md](status-and-issues.md) | What works, requirement status and the test run before deployment |
+| [status-and-issues.md](status-and-issues.md) | What works, requirement status and the checks on the virtual machine |
 
-Web, API and AI run on the Azure virtual machine; the database is on Neon. Older notes are in [archive](../archive/).
+Web, API and AI run on the Azure virtual machine since 2026-11-30 (https://pakar-iup-dua.indonesiacentral.cloudapp.azure.com); the database is on Neon.
+Commands to update and operate it: [run and operate](../operations.md). Model scores: [accuracy](../ai/accuracy.md). Older notes are in [archive](../archive/).
 
 Reference documents stay one folder up: [API reference](../api-reference.md), [AI notes](../ai/), diagrams and wireframes
 (`img_*` files). The deployment guide is [infra/vm/README.md](../../infra/vm/README.md).
 
 ## Changes since the Vercel version
 
-Compared: the Vercel version (`main`, 2026-11-23, still online) and branch `azure` (2026-11-28). The new version is
-prepared and tested, **not yet deployed** on the Azure machine.
+Compared: the Vercel version (`main`, 2026-11-23) and branch `azure` (2026-11-30), which is deployed on the Azure machine.
 
 | Area | What changed |
 | --- | --- |
@@ -29,6 +29,7 @@ prepared and tested, **not yet deployed** on the Azure machine.
 | Server scripts | Setup, upload and deploy scripts with a step-by-step guide |
 | CI | Tests run automatically; images are built and published on GitHub |
 | Documents | Current progress moved here; outdated notes moved to the archive |
+| Analytics | History charts, and a busy-hours panel with live, recorded and predicted values (prototype model) |
 
 ## Architecture side by side
 
@@ -80,4 +81,4 @@ VERCEL VERSION (before)                      AZURE VERSION (branch azure)
 | Map refresh | Every 4 seconds | Every 2 seconds |
 | Database | Neon PostgreSQL | Neon PostgreSQL (unchanged) |
 
-The Azure branch includes zone search, alternate-zone suggestions, report submission and report status. Verification on the Azure VM is tracked in [TODO.md](TODO.md).
+The Azure branch includes zone search, alternate-zone suggestions, report submission and report status. Open checks are in [TODO.md](TODO.md).

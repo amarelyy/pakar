@@ -11,11 +11,11 @@ State these when showing the application.
 | Topic | Limit |
 | --- | --- |
 | Video source | Recorded demo clips played in a loop, from one camera angle. **Not live CCTV.** |
-| Slot detection | YOLOv8n model with two classes (`empty`, `occupied`). Precision and recall have **never been measured**. Results can be wrong, for example with blocked views, poor light or a moved camera. |
-| Speed | A change reaches the map after about 8 to 11 seconds with the demo clips (measured on a test computer). The target of 5 seconds is **not met**. |
+| Slot detection | YOLOv8n model with two classes (`empty`, `occupied`). 99.4 % of slot decisions were right on the demo clips, which says little about other cameras ([accuracy](ai/accuracy.md)). Results can be wrong, for example with blocked views, poor light or a moved camera. |
+| Speed | A change reaches the map after about 8 to 11 seconds with the demo clips (calculated from the settings and the measured frame rate, not timed). The target of 5 seconds is **not met**. |
 | Unknown slots | A slot without a recent confirmed reading is not counted as free. A camera without data for 2 minutes is shown as inactive. |
 | Busy-hour prediction | A prototype (SVR) trained on **simulated** history. Its test scores show that the pipeline works, not that it is accurate for real parking. |
-| Analytics history | The production database holds **simulated** detections. Real detections are stored only when a slot changes, and the chart counts rows, so with real data the percentage is not the share of time a zone was occupied. |
+| Analytics history | The production database holds **simulated** detections next to real ones, and the pages do not tell them apart. Real detections are stored only when a slot changes, and the charts count rows, so with real data the percentage is not the share of time a zone was occupied. |
 | Use | A demonstration. Do not use it to promise a free parking space. |
 
 Wrong readings can be reported from the map (signed-in users), and an administrator can set a zone status by hand.
@@ -37,10 +37,24 @@ Browser --HTTPS--> Azure virtual machine (Ubuntu, Docker Compose)
 | `/admin` | Admin | Zones, cameras, users, reports, slot polygons |
 | `/admin/video-monitor` | Admin | The recordings, without detection boxes |
 | `/admin/feeder` | Admin | Detection with boxes, run in the browser |
-| `/admin/analytics` | Admin | Occupancy history and predicted busy hours (times in WIB) |
+| `/admin/analytics` | Admin | Occupancy history and the busy-hours panel (times in WIB) |
 
 The administrator's email and password are the `Admin__Email` and `Admin__Password` lines of
 `infra/vm/.env.production` on the deploy computer. They are not stored in the repository.
+
+### Busy-hours panel
+
+Choose all zones or one zone, a date (30 days back to 7 days ahead) and an hour. Hover a bar to see its value, select it
+for the details.
+
+| Bar | Meaning |
+| --- | --- |
+| Red | Recorded history of a past hour |
+| Blue | The running hour: the live reading, else what was recorded so far |
+| Striped | Prediction for a coming hour |
+
+**Right now** shows the live reading and updates every 5 seconds; it is empty while no AI sends data. A zone without a
+prediction model (for example one added after training) shows a notice.
 
 ## What the deploy computer needs
 
@@ -163,7 +177,7 @@ days are the test set.
 | SVR | 1.68 percentage points |
 | Plain average per zone, day type and hour | 1.30 percentage points |
 
-The plain average is slightly better here, so compare both again once real data exists. A model belongs to the zones of
+All scores and their limits: [accuracy](ai/accuracy.md). The plain average is slightly better here, so compare both again once real data exists. A model belongs to the zones of
 the database it was trained on.
 
 ## Simulated history

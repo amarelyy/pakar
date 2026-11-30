@@ -12,7 +12,7 @@
     <button type="button" class="btn btn-ui btn-ui-danger btn-sm" @onclick="DeleteSelected" disabled="@(Disabled || selected<0)">Delete selected point</button>
     <button type="button" class="btn btn-ui btn-ui-danger btn-sm" @onclick="Clear" disabled="@(Disabled || Points.Count==0)">Clear selected polygon</button>
 </div>
-<p id="polygon-help">Choose a spot, then click its corners. Enable Move vertices to drag a corner. Changes are saved with Save polygons.</p>
+<p id="polygon-help">Click the corners of the parking spot in order. Enable Move vertices to drag a corner.</p>
 <div class="svg-scroll">
     @* Explicit CSS pixel dimensions keep MouseEventArgs.OffsetX/Y and the image aligned.
        A scroll container handles narrow screens; changing display width scales both layers together.

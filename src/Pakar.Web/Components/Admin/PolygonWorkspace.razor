@@ -13,25 +13,51 @@
 @if(busy){<p role="status">Loading or saving…</p>}
 <fieldset disabled="@busy">
     <div class="admin-panel admin-toolbar">
+        <div class="mb-3 polygon-spot">
+            <label for="polygon-zone" class="admin-label">Parking zone</label>
+            <select id="polygon-zone" class="form-select admin-input" value="@zoneId" @onchange="SelectZone" disabled="@HasUnsavedChanges">
+                <option value="">Choose a parking zone</option>
+                @foreach (var zone in zones)
+                {
+                    <option value="@zone.Id">@zone.Name</option>
+                }
+            </select>
+        </div>
         <label for="polygon-source" class="admin-label">Video source</label>
         <div class="admin-inline">
-            <select id="polygon-source" class="form-select admin-input polygon-select" value="@cameraId" @onchange="SelectCamera" disabled="@dirty">
+            <select id="polygon-source" class="form-select admin-input polygon-select" value="@cameraId" @onchange="SelectCamera"
+                    disabled="@(HasUnsavedChanges || ZoneCameras.Count == 0)">
                 <option value="">Choose a video source</option>
-                @foreach(var camera in cameras){<option value="@camera.Id">@camera.Name · @camera.ZoneName</option>}
+                @foreach (var camera in ZoneCameras)
+                {
+                    <option value="@camera.Id">@camera.Name</option>
+                }
             </select>
-            <button type="button" class="btn btn-ui" @onclick="Reload">@(dirty?"Discard changes and reload":"Reload saved polygons")</button>
+            <button type="button" class="btn btn-ui" @onclick="Reload" disabled="@(!cameraId.HasValue)">@(HasUnsavedChanges ? "Discard changes and reload" : "Reload saved polygons")</button>
         </div>
+        @if (zoneId.HasValue && ZoneCameras.Count == 0)
+        {
+            <p class="form-text mb-0">Assign a video source to <strong>@SelectedZoneName</strong> in <a href="admin/cameras">Manage video sources</a> to draw polygons.</p>
+        }
     </div>
-    @if(cameras.Count==0 && !busy){<p>No video sources found. Add one in video source management first.</p>}
     @if(config is not null)
     {
         <div class="admin-panel admin-toolbar">
             <label for="polygon-frame" class="admin-label">Reference image (PNG or JPEG, up to 2 MB)</label>
-            <InputFile id="polygon-frame" class="form-control rounded-3" OnChange="Upload" accept="image/png,image/jpeg" aria-describedby="polygon-frame-help" />
+            <InputFile id="polygon-frame" class="form-control rounded-3" OnChange="Upload" accept="image/png,image/jpeg"
+                       aria-describedby="polygon-frame-help" disabled="@(newSpotId.HasValue)" />
             <p id="polygon-frame-help" class="form-text mb-0">Use a screenshot from this source's video. Existing polygons stay in place when the image is replaced.</p>
         </div>
-        @if(config.Spots.Count==0){<p>This zone has no parking spots. Add spots before drawing polygons.</p>}
-        else
+        @if (newSpotId.HasValue)
+        {
+            <div class="mb-3 polygon-spot">
+                <p id="new-spot-zone" class="mb-2">Adding a parking spot to <strong>@SelectedZoneName</strong>.</p>
+                <label for="new-spot-name" class="admin-label">Parking spot name</label>
+                <input id="new-spot-name" class="form-control admin-input" required maxlength="50"
+                       aria-describedby="new-spot-zone" @bind="newSpotName" @bind:event="oninput" />
+            </div>
+        }
+        else if (config.Spots.Count > 0)
         {
             <div class="mb-3 polygon-spot">
                 <label for="polygon-spot" class="admin-label">Parking spot</label>
@@ -39,38 +65,77 @@
                     @foreach(var spot in config.Spots){<option value="@spot.Id">@spot.Name @(polygons.ContainsKey(spot.Id)?"· configured":"· no polygon")</option>}
                 </select>
             </div>
-            @if(imageUrl is not null)
-            {
-                <SvgPolygonEditor @key="spotId" ImageUrl="@imageUrl" ImageWidth="@imageWidth" ImageHeight="@imageHeight"
-                    Points="@currentPoints" Changed="MarkDirty" OtherPolygons="@Others" />
-            }
-            else{<p>Upload a reference image to start drawing.</p>}
+        }
+
+        @if (imageUrl is null)
+        {
+            <p>Upload a reference image to start drawing.</p>
+        }
+        else if (spotId.HasValue || newSpotId.HasValue)
+        {
+            <SvgPolygonEditor @key="(newSpotId ?? spotId)" ImageUrl="@imageUrl" ImageWidth="@imageWidth" ImageHeight="@imageHeight"
+                              Points="@currentPoints" Changed="MarkDirty" OtherPolygons="@Others" Disabled="@busy" />
+        }
+
+        @if (newSpotId.HasValue)
+        {
             <div class="admin-inline">
-                <button type="button" class="btn btn-ui btn-ui-primary" @onclick="Save" disabled="@(!dirty)">Save polygons</button>
-                <span class="muted" role="status">@(dirty?"Unsaved changes":"Saved")</span>
+                <button type="button" class="btn btn-ui btn-ui-primary" @onclick="SaveNewSpot"
+                        disabled="@(string.IsNullOrWhiteSpace(newSpotName) || currentPoints.Count < 3)">Save parking spot</button>
+                <button type="button" class="btn btn-ui" @onclick="CancelNewSpot">Cancel</button>
+            </div>
+        }
+        else
+        {
+            <div class="admin-inline">
+                <button type="button" class="btn btn-ui @(spotId.HasValue ? "" : "btn-ui-primary")" @onclick="StartNewSpot"
+                        disabled="@(imageUrl is null || dirty)">Add parking spot</button>
+                @if (spotId.HasValue)
+                {
+                    <button type="button" class="btn btn-ui btn-ui-primary" @onclick="Save" disabled="@(!dirty)">Save polygons</button>
+                    @if (dirty)
+                    {
+                        <span class="muted" role="status">Save changes before adding a spot.</span>
+                    }
+                }
             </div>
         }
     }
 </fieldset>
 
 @code {
+    private List<ZoneAdminDto> zones = [];
     private List<CameraAdminDto> cameras=[];
+    private List<CameraAdminDto> ZoneCameras { get; set; } = [];
     private CameraRoisDto? config;
+    private Guid? zoneId;
     private Guid? cameraId,spotId;
+    private Guid? newSpotId;
+    private string newSpotName = "";
     private Dictionary<Guid,List<double[]>> polygons=[];
     private List<double[]> currentPoints=[];
     private bool busy,dirty;
     private string? error,message,imageUrl;
     private int imageWidth=1280,imageHeight=720;
-    private IEnumerable<double[][]> Others=>polygons.Where(p=>p.Key!=spotId).Select(p=>p.Value.ToArray());
+    private bool HasUnsavedChanges => dirty || newSpotId.HasValue;
+    private string? SelectedZoneName => zones.FirstOrDefault(zone => zone.Id == zoneId)?.Name;
+    private IEnumerable<double[][]> Others=>polygons.Where(p=>p.Key!=spotId || newSpotId.HasValue).Select(p=>p.Value.ToArray());
     [Parameter] public Guid? InitialCameraId { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
-        await Run(async () => cameras = await Api.Cameras());
-        if (InitialCameraId is { } id && cameras.Any(camera => camera.Id == id))
+        await Run(async () =>
         {
-            cameraId = id;
+            var zonesTask = Api.Zones();
+            var camerasTask = Api.Cameras();
+            await Task.WhenAll(zonesTask, camerasTask);
+            zones = await zonesTask;
+            cameras = await camerasTask;
+        });
+        if (cameras.FirstOrDefault(camera => camera.Id == InitialCameraId) is { } source)
+        {
+            SetZone(source.ZoneId);
+            cameraId = source.Id;
             await Reload();
         }
     }
@@ -78,19 +143,34 @@
     {
         busy=true;error=null;message=null;
         try{await action();}
+        catch (OperationCanceledException) { error = "The request timed out. Try again."; }
         catch(Exception ex) when(ex is HttpRequestException or InvalidDataException or IOException or InvalidOperationException)
         {error=ex.Message;}
         finally{busy=false;}
     }
+    private void SetZone(Guid? id)
+    {
+        zoneId = id;
+        ZoneCameras = cameras.Where(camera => camera.ZoneId == id).ToList();
+        cameraId = ZoneCameras.Count == 1 ? ZoneCameras[0].Id : null;
+    }
+
+    private async Task SelectZone(ChangeEventArgs e)
+    {
+        if (HasUnsavedChanges) return;
+        SetZone(Guid.TryParse(e.Value?.ToString(), out var id) && zones.Any(zone => zone.Id == id) ? id : null);
+        await Reload();
+    }
+
     private async Task SelectCamera(ChangeEventArgs e)
     {
-        if(dirty){error="Save your polygons or reload them before switching sources.";return;}
-        cameraId=Guid.TryParse(e.Value?.ToString(),out var id)?id:null;
+        if(HasUnsavedChanges){error="Save your changes or reload before switching sources.";return;}
+        cameraId=Guid.TryParse(e.Value?.ToString(),out var id) && ZoneCameras.Any(camera => camera.Id == id) ? id : null;
         await Reload();
     }
     private async Task Reload()=>await Run(async()=>
     {
-        config=null;imageUrl=null;polygons.Clear();currentPoints=[];spotId=null;dirty=false;
+        config=null;imageUrl=null;polygons.Clear();currentPoints=[];spotId=null;newSpotId=null;dirty=false;
         if(cameraId is not {} id)return;
         config=await Api.Get(id);
         polygons=config.Slots.ToDictionary(s=>s.SpotId,s=>s.Points.Select(p=>p.ToArray()).ToList());
@@ -111,7 +191,53 @@
         currentPoints=spotId is {} id && polygons.TryGetValue(id,out var points)?points:[];
     }
     private void SelectSpot(ChangeEventArgs e){spotId=Guid.Parse(e.Value!.ToString()!);BindPoints();}
-    private void MarkDirty(){if(spotId is {} id)polygons[id]=currentPoints;dirty=true;message=null;}
+    private void MarkDirty()
+    {
+        message = null;
+        if (newSpotId.HasValue) return;
+        if (spotId is {} id) polygons[id] = currentPoints;
+        dirty = true;
+    }
+
+    private void StartNewSpot()
+    {
+        if (imageUrl is null || dirty || config is null) return;
+
+        var prefix = SelectedZoneName ?? "Spot";
+        var names = config.Spots.Select(spot => spot.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (prefix.Length > 45)
+            prefix = prefix[..45].TrimEnd();
+        var number = 1;
+        do { newSpotName = $"{prefix}-{number++:D2}"; }
+        while (names.Contains(newSpotName));
+
+        newSpotId = Guid.NewGuid();
+        currentPoints = [];
+        message = error = null;
+    }
+
+    private void CancelNewSpot()
+    {
+        newSpotId = null;
+        message = error = null;
+        BindPoints();
+    }
+
+    private async Task SaveNewSpot() => await Run(async () =>
+    {
+        if (cameraId is not {} source || newSpotId is not {} id || config is null) return;
+        var points = currentPoints.ToArray();
+        if (PolygonRules.Validate(points) is {} problem)
+            throw new InvalidDataException(problem);
+
+        var created = await Api.CreateSpot(source, new(id, newSpotName, points));
+        config.Spots.Add(new(created.SpotId, created.SpotName, created.SpotExternalId));
+        polygons[created.SpotId] = created.Points.ToList();
+        spotId = created.SpotId;
+        newSpotId = null;
+        BindPoints();
+        message = $"Parking spot {created.SpotName} saved.";
+    });
     private async Task Upload(InputFileChangeEventArgs e)=>await Run(async()=>
     {
         if(cameraId is not {} id)return;
@@ -128,7 +254,9 @@
         foreach(var (slot,points) in polygons.Where(p=>p.Value.Count>0))
             if(PolygonRules.Validate(points.ToArray()) is {} problem)
                 throw new InvalidDataException($"{config.Spots.First(s=>s.Id==slot).Name}: {problem}");
-        config=await Api.Save(id,new(polygons.Where(p=>p.Value.Count>0).Select(p=>new RoiSlotRequest(p.Key,p.Value.ToArray())).ToList()));
+        config=await Api.Save(id,new(
+            polygons.Where(p=>p.Value.Count>0).Select(p=>new RoiSlotRequest(p.Key,p.Value.ToArray())).ToList(),
+            config.Spots.Select(s=>s.Id).ToList()));
         polygons=config.Slots.ToDictionary(s=>s.SpotId,s=>s.Points.Select(p=>p.ToArray()).ToList());
         BindPoints();dirty=false;message="Polygons saved. Reload to verify; the video worker reads the same configuration.";
     });

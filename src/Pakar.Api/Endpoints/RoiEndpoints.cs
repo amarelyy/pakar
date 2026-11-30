@@ -13,6 +13,8 @@ public static class RoiEndpoints
             (await service.GetAsync(id, ct)).ToHttpResult());
         admin.MapPut("/{id:guid}/rois", async (Guid id, RoiRequest request, IRoiService service, CancellationToken ct) =>
             (await service.ReplaceAsync(id, request, ct)).ToHttpResult());
+        admin.MapPost("/{id:guid}/rois/spots", async (Guid id, CreateRoiSpotRequest request, IRoiService service, CancellationToken ct) =>
+            (await service.CreateSpotAsync(id, request, ct)).ToHttpResult());
         app.MapGet("/api/internal/video-sources", async (IRoiService service, CancellationToken ct) =>
             Results.Ok(await service.GetSourcesAsync(ct))).WithTags("Worker configuration");
     }

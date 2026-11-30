@@ -33,6 +33,8 @@ public sealed class RoiService(AppDbContext db, TimeProvider clock) : IRoiServic
                 var camera = await db.Cameras.FirstOrDefaultAsync(c => c.Id == cameraId, ct);
                 if (camera is null) return OperationResult<CameraRoisDto>.NotFound("Video source not found.");
                 var ids = await db.Spots.Where(s => s.ZoneId == camera.ZoneId).Select(s => s.Id).ToHashSetAsync(ct);
+                if (request.ExpectedSpotIds is not null && !ids.SetEquals(request.ExpectedSpotIds))
+                    return OperationResult<CameraRoisDto>.Conflict("The zone's parking spots changed. Reload and retry.");
                 var errors = RoiRules.Validate(request, ids);
                 if (errors.Count > 0) return OperationResult<CameraRoisDto>.Invalid(errors);
                 var existing = await db.SpotRois.Where(r => r.CameraId == cameraId).ToListAsync(ct);
@@ -42,7 +44,7 @@ public sealed class RoiService(AppDbContext db, TimeProvider clock) : IRoiServic
                 {
                     var roi = existing.FirstOrDefault(r => r.SpotId == slot.SpotId);
                     if (roi is null) { roi = new SpotRoi { CameraId = cameraId, SpotId = slot.SpotId }; db.SpotRois.Add(roi); }
-                    roi.PointsJson = JsonSerializer.Serialize(slot.Points!.Select(p => p.Select(v => Math.Round(v, 6)).ToArray()));
+                    roi.PointsJson = SerializePoints(slot.Points!);
                     roi.UpdatedAt = clock.GetUtcNow().UtcDateTime;
                 }
                 await db.SaveChangesAsync(ct);
@@ -58,6 +60,76 @@ public sealed class RoiService(AppDbContext db, TimeProvider clock) : IRoiServic
         });
     }
 
+    public async Task<OperationResult<RoiSlotDto>> CreateSpotAsync(Guid cameraId, CreateRoiSpotRequest request, CancellationToken ct)
+    {
+        var name = request.Name?.Trim() ?? "";
+        if (name.Length is < 1 or > 50)
+            return OperationResult<RoiSlotDto>.Invalid("Name", "Enter a parking spot name of 1 to 50 characters.");
+        if (request.SpotId == Guid.Empty)
+            return OperationResult<RoiSlotDto>.Invalid("SpotId", "A parking spot ID is required.");
+
+        var errors = RoiRules.Validate(new RoiRequest([new(request.SpotId, request.Points)]), new HashSet<Guid> { request.SpotId });
+        if (errors.Count > 0)
+            return OperationResult<RoiSlotDto>.Invalid(errors);
+
+        var pointsJson = SerializePoints(request.Points!);
+        return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            try
+            {
+                var camera = await db.Cameras.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cameraId, ct);
+                if (camera is null)
+                    return OperationResult<RoiSlotDto>.NotFound("Video source not found.");
+
+                // Reuse the draft ID so a retry after a lost response cannot create a second spot.
+                var existing = await db.Spots.IgnoreQueryFilters().AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.Id == request.SpotId, ct);
+                if (existing is not null)
+                {
+                    var roi = await db.SpotRois.AsNoTracking()
+                        .FirstOrDefaultAsync(r => r.CameraId == cameraId && r.SpotId == existing.Id, ct);
+                    if (existing.ZoneId == camera.ZoneId && existing.Name == name && roi is not null &&
+                        SerializePoints(Read(roi.PointsJson)) == pointsJson)
+                        return OperationResult<RoiSlotDto>.Ok(new(existing.Id, existing.Name, existing.ExternalId, Read(pointsJson), roi.UpdatedAt));
+
+                    return OperationResult<RoiSlotDto>.Conflict("This parking spot was already saved or changed. Reload the source.");
+                }
+
+                var zoneNames = await db.Spots.Where(s => s.ZoneId == camera.ZoneId).Select(s => s.Name).ToListAsync(ct);
+                if (zoneNames.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    return OperationResult<RoiSlotDto>.Invalid("Name", "A parking spot with this name already exists in the zone.");
+
+                if (await db.SpotRois.CountAsync(r => r.CameraId == cameraId, ct) >= 500)
+                    return OperationResult<RoiSlotDto>.Invalid("Points", "This source already has 500 polygons.");
+
+                var now = clock.GetUtcNow().UtcDateTime;
+                // Match PostgreSQL's microsecond precision in the first response and on retries.
+                now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+                var spot = new ParkingSpot
+                {
+                    Id = request.SpotId,
+                    ZoneId = camera.ZoneId,
+                    Name = name,
+                    ExternalId = (await db.Spots.IgnoreQueryFilters().MaxAsync(s => (int?)s.ExternalId, ct) ?? 0) + 1,
+                    LastUpdated = now
+                };
+                db.SpotRois.Add(new SpotRoi { Spot = spot, CameraId = cameraId, PointsJson = pointsJson, UpdatedAt = now });
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                return OperationResult<RoiSlotDto>.Ok(new(spot.Id, name, spot.ExternalId, Read(pointsJson), now));
+            }
+            catch (Exception ex) when (ex is DbUpdateException || ex is Npgsql.PostgresException { SqlState: "40001" })
+            {
+                return OperationResult<RoiSlotDto>.Conflict("The source changed while adding the parking spot. Retry or reload.");
+            }
+            finally
+            {
+                db.ChangeTracker.Clear();
+            }
+        });
+    }
+
     public async Task<IReadOnlyList<WorkerSourceDto>> GetSourcesAsync(CancellationToken ct)
     {
         // IsActive is observed health, not an enable switch: inactive sources must be able to start.
@@ -69,6 +141,10 @@ public sealed class RoiService(AppDbContext db, TimeProvider clock) : IRoiServic
                     .Select(r => new WorkerSlotDto(r.Spot.ExternalId, r.Spot.Name, Read(r.PointsJson))).ToList(), c.Zone.TotalCapacity))
             .Where(c => c.Slots.Count > 0).ToList();
     }
+
+    // Normalize negative zero so jsonb and the original request serialize identically.
+    private static string SerializePoints(double[][] points) =>
+        JsonSerializer.Serialize(points.Select(p => p.Select(v => Math.Round(v, 6) + 0d).ToArray()));
 
     private static double[][] Read(string json) => JsonSerializer.Deserialize<double[][]>(json)!;
 }

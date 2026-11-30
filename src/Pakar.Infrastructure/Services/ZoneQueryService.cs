@@ -188,8 +188,9 @@ public sealed class ZoneQueryService(AppDbContext db, IParkingObservations obser
                 z.StatusOverrideFreeSpots,
                 z.ExternalId,
                 SpotIds = z.Spots.Select(spot => spot.ExternalId).ToList(),
-                Latitude = z.Spots.Average(s => (double?)s.Latitude),
-                Longitude = z.Spots.Average(s => (double?)s.Longitude)
+                // Spots created from video have no geographic coordinates.
+                Latitude = z.Spots.Where(s => s.Latitude != 0 || s.Longitude != 0).Average(s => (double?)s.Latitude),
+                Longitude = z.Spots.Where(s => s.Latitude != 0 || s.Longitude != 0).Average(s => (double?)s.Longitude)
             })
             .ToListAsync(ct);
 

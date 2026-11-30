@@ -28,13 +28,23 @@ public sealed class RoiApiClient(IHttpClientFactory clients, UserSession session
             try
             {
                 using var json = JsonDocument.Parse(body);
-                if (json.RootElement.TryGetProperty("errors", out var errors))
+                var problem = json.RootElement;
+                if (problem.ValueKind == JsonValueKind.Object && problem.TryGetProperty("errors", out var errors))
                     message = string.Join(" ", errors.EnumerateObject().SelectMany(p => p.Value.EnumerateArray().Select(v => p.Name + ": " + v.GetString())));
-                else if (json.RootElement.ValueKind == JsonValueKind.String) message = json.RootElement.GetString()!;
+                else if (response.StatusCode == System.Net.HttpStatusCode.Conflict &&
+                         problem.ValueKind == JsonValueKind.Object && problem.TryGetProperty("detail", out var detail))
+                    message = detail.GetString() ?? message;
+                else if (problem.ValueKind == JsonValueKind.String)
+                    message = problem.GetString()!;
             }
             catch (JsonException) { }
             throw new HttpRequestException(message, null, response.StatusCode);
         }
+    }
+    public async Task<List<ZoneAdminDto>> Zones(CancellationToken ct = default)
+    {
+        using var response = await SendAsync(HttpMethod.Get, "api/zones", ct: ct);
+        return (await response.Content.ReadFromJsonAsync<List<ZoneAdminDto>>(ct))!;
     }
     public async Task<List<CameraAdminDto>> Cameras(CancellationToken ct = default)
     {
@@ -50,6 +60,11 @@ public sealed class RoiApiClient(IHttpClientFactory clients, UserSession session
     {
         using var response = await SendAsync(HttpMethod.Put, $"api/cameras/{id}/rois", JsonContent.Create(value), ct);
         return (await response.Content.ReadFromJsonAsync<CameraRoisDto>(ct))!;
+    }
+    public async Task<RoiSlotDto> CreateSpot(Guid id, CreateRoiSpotRequest value, CancellationToken ct = default)
+    {
+        using var response = await SendAsync(HttpMethod.Post, $"api/cameras/{id}/rois/spots", JsonContent.Create(value), ct);
+        return (await response.Content.ReadFromJsonAsync<RoiSlotDto>(ct))!;
     }
     public async Task<(byte[] Bytes, string ContentType)> Frame(Guid id, CancellationToken ct = default)
     {

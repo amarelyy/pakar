@@ -25,6 +25,7 @@ public partial class CampusMap : IAsyncDisposable
     private AlternateZoneDto? alternate;
     private string buildingCode = "";
     private string maxDistanceText = "";
+    private bool planning;
     private string? DistanceError => buildingCode.Length == 0 ? null : DistanceLimit.Validate(maxDistanceText);
     private string status = "";
     private int? minimum;

@@ -3,7 +3,7 @@ using Pakar.Application.Interfaces;
 
 namespace Pakar.Api.Endpoints;
 
-/// <summary>Predicted busy hours per zone, for admins.</summary>
+/// <summary>Predicted busy hours per zone for admins, and the public forecast for planning a visit.</summary>
 public static class PredictionEndpoints
 {
     public static void MapPredictionEndpoints(this WebApplication app)
@@ -13,5 +13,13 @@ public static class PredictionEndpoints
             (await service.PredictDayAsync(id, day, ct)).ToHttpResult())
             .RequireAuthorization(AuthPolicies.AdminOnly)
             .WithTags("Admin - Predictions");
+
+        // Public: anyone planning a trip can ask how full the zones are likely to be, for example
+        // GET /api/parking/forecast?day=wednesday&time=10:00 (Yogyakarta time).
+        app.MapGet("/api/parking/forecast", async (
+                string? day, string? time, IOccupancyPredictionService service, CancellationToken ct) =>
+            (await service.ForecastAsync(day, time, ct)).ToHttpResult())
+            .AllowAnonymous()
+            .WithTags("Parking");
     }
 }

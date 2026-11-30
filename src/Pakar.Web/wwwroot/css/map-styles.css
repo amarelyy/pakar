@@ -961,3 +961,160 @@
     background-image: none;
     box-shadow: 0 0 0 .2rem rgba(216, 40, 60, .15)
 }
+
+/* Find now / Plan ahead tabs */
+.panel-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--hairline);
+    background: #fff
+}
+
+.panel-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    transition: background-color .15s, color .15s
+}
+
+.panel-tab:hover {
+    background: var(--ground);
+    color: var(--ink)
+}
+
+.panel-tab.active {
+    background: var(--brand-soft);
+    color: var(--brand-strong)
+}
+
+.panel-tab-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ok)
+}
+
+.panel-view {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0
+}
+
+.panel-view[hidden] {
+    display: none
+}
+
+/* Plan ahead */
+.forecast-intro {
+    margin: 0 0 2px;
+    color: var(--ink-soft);
+    font-size: 14px;
+    font-weight: 600
+}
+
+.forecast-form .filter-row {
+    margin-top: 10px
+}
+
+.forecast-results {
+    padding-top: 4px
+}
+
+.forecast-heading {
+    padding: 14px 6px 10px
+}
+
+.forecast-overall {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 16px 18px;
+    border-radius: var(--radius);
+    background: linear-gradient(120deg, var(--ink) 0%, #33424f 100%);
+    color: #fff;
+    box-shadow: var(--shadow)
+}
+
+.forecast-overall .eyebrow {
+    color: #ff9aa5
+}
+
+.forecast-overall-row {
+    display: flex;
+    align-items: center;
+    gap: 14px
+}
+
+.forecast-overall-row strong {
+    font-family: var(--font-display);
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1
+}
+
+.forecast-overall-row span {
+    font-size: 13px;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, .82)
+}
+
+.forecast-overall-row b {
+    color: #fff
+}
+
+.forecast-overall .fill-track {
+    background: rgba(255, 255, 255, .18)
+}
+
+.forecast-best {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--ok-soft);
+    color: var(--ok-ink);
+    font-size: 13px
+}
+
+.forecast-best > span {
+    color: var(--warn)
+}
+
+.forecast-card .zone-count strong {
+    font-size: 26px
+}
+
+.forecast-card.best {
+    border-color: #9fdcbf;
+    box-shadow: 0 0 0 3px var(--ok-soft), var(--shadow-sm)
+}
+
+.forecast-card.best::before {
+    background: var(--ok)
+}
+
+@media (max-width: 700px) {
+    .panel-tabs {
+        padding: 8px
+    }
+
+    .forecast-overall-row strong {
+        font-size: 30px
+    }
+}

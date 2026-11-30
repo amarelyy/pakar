@@ -1,0 +1,166 @@
+@using System.Globalization
+@using System.Net
+@using System.Net.Http.Json
+@using Pakar.Application.DTOs
+@inject IHttpClientFactory HttpClients
+
+@* Plan a visit: predicted occupancy per zone for a day of the week and a time (SVR model, Yogyakarta time). *@
+<form class="parking-search forecast-form" aria-label="Plan a visit" @onsubmit="PredictAsync" @onsubmit:preventDefault>
+    <p class="forecast-intro">See how full each zone is likely to be when you arrive.</p>
+    <div class="filter-row">
+        <div>
+            <label for="forecast-day">Day</label>
+            <select id="forecast-day" class="form-select" @bind="day">
+                @foreach (var option in Days)
+                {
+                    <option value="@option">@Title(option)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="forecast-time">Arrival time</label>
+            <input id="forecast-time" class="form-control" type="time" step="900" required @bind="time" />
+        </div>
+    </div>
+    <div class="parking-search-actions">
+        <button type="submit" class="btn btn-ui btn-ui-primary" disabled="@(loading || time is null)">
+            @(loading ? "Predicting…" : "Predict")
+        </button>
+    </div>
+</form>
+
+<div class="zone-list forecast-results" aria-busy="@loading" aria-live="polite">
+    @if (error is not null)
+    {
+        <div class="notice danger" role="alert">@error</div>
+    }
+    else if (forecast is { } result)
+    {
+        var best = result.Zones.FirstOrDefault(zone => zone.Rate is not null);
+        <div class="zone-list-heading forecast-heading">
+            <h2>@Title(result.Day) · @result.Time WIB</h2>
+        </div>
+
+        @if (result.OverallRate is not { } overall || best is null)
+        {
+            <div class="empty-state">
+                <h2>No prediction available</h2>
+                <p class="mb-0">The prediction model is not set up on this server yet. Check the live map instead.</p>
+            </div>
+        }
+        else
+        {
+            <section class="forecast-overall" aria-label="All zones">
+                <span class="eyebrow">All zones</span>
+                <div class="forecast-overall-row">
+                    <strong class="tnum">@Percent(overall)</strong>
+                    <span>expected to be taken<br /><b class="tnum">≈ @result.OverallExpectedFree of @result.OverallCapacity</b> spaces free</span>
+                </div>
+                <span class="fill-track" aria-hidden="true"><span class="@StatusOf(overall)" style="width:@Width(overall)"></span></span>
+            </section>
+
+            <p class="forecast-best">
+                <span aria-hidden="true">★</span>
+                Best bet: <strong>@best.ZoneName</strong>, about @best.ExpectedFree free @(best.ExpectedFree == 1 ? "space" : "spaces").
+            </p>
+
+            @foreach (var zone in result.Zones)
+            {
+                <button type="button" @key="zone.ZoneId" class="zone-card forecast-card @(zone == best ? "best" : null)"
+                        @onclick="() => OnSelectZone.InvokeAsync(zone.ZoneId)" title="Show this zone on the map">
+                    <span class="zone-card-top">
+                        <span class="zone-name">@zone.ZoneName</span>
+                        @if (zone.Status is { } status)
+                        {
+                            <StatusChip Status="@status" />
+                        }
+                    </span>
+                    @if (zone.Rate is { } rate)
+                    {
+                        <span class="zone-count">
+                            <strong class="tnum">@Percent(rate)</strong>
+                            <span>taken <span class="muted">· ≈ @zone.ExpectedFree of @zone.Capacity free</span></span>
+                        </span>
+                        <span class="fill-track" aria-hidden="true"><span class="@zone.Status" style="width:@Width(rate)"></span></span>
+                    }
+                    else
+                    {
+                        <span class="zone-meta"><span class="muted">No prediction for this zone yet.</span></span>
+                    }
+                </button>
+            }
+        }
+    }
+    else if (!loading)
+    {
+        <div class="empty-state">
+            <h2>Plan ahead</h2>
+            <p class="mb-0">Pick a day and an arrival time, then select Predict.</p>
+        </div>
+    }
+</div>
+<div class="panel-foot">Estimate from a prototype model (SVR) trained on recorded occupancy. Real availability may differ.</div>
+
+@code {
+    [Parameter] public EventCallback<Guid> OnSelectZone { get; set; }
+
+    private static readonly string[] Days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+    private static readonly TimeSpan LocalOffset = TimeSpan.FromHours(7);
+
+    private string day = "";
+    private TimeOnly? time;
+    private bool loading;
+    private string? error;
+    private ParkingForecastDto? forecast;
+
+    protected override void OnInitialized()
+    {
+        // Start from the next full hour today in Yogyakarta time.
+        var next = DateTime.UtcNow + LocalOffset + TimeSpan.FromHours(1);
+        day = next.DayOfWeek.ToString().ToLowerInvariant();
+        time = new TimeOnly(next.Hour, 0);
+    }
+
+    private async Task PredictAsync()
+    {
+        if (time is not { } arrival)
+            return;
+
+        loading = true;
+        error = null;
+        try
+        {
+            using var client = HttpClients.CreateClient("api");
+            using var response = await client.GetAsync(
+                $"api/parking/forecast?day={Uri.EscapeDataString(day)}&time={arrival.ToString("HH:mm", CultureInfo.InvariantCulture)}");
+            if (response.StatusCode == HttpStatusCode.BadRequest)
+            {
+                error = "Choose a day and a time such as 10:00.";
+                forecast = null;
+                return;
+            }
+
+            response.EnsureSuccessStatusCode();
+            forecast = await response.Content.ReadFromJsonAsync<ParkingForecastDto>();
+        }
+        catch (HttpRequestException)
+        {
+            error = "Could not load the prediction. Please try again.";
+            forecast = null;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string Title(string value) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(value);
+
+    private static string Percent(double rate) => $"{Math.Round(rate * 100):0}%";
+
+    private static string Width(double rate) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Math.Clamp(rate, 0, 1) * 100:0.#}%");
+
+    private static string StatusOf(double rate) =>
+        rate >= 1 ? "full" : rate >= Pakar.Domain.Services.OccupancyCalculator.AlmostFullRatio ? "almost_full" : "available";
+}

@@ -24,7 +24,7 @@ public sealed class OccupancyPredictionService(AppDbContext db, OccupancyModel m
             return OperationResult<OccupancyPredictionDto>.NotFound("Zone not found.");
 
         if (model.PredictDay(zone.Id, day) is not { } rates)
-            return OperationResult<OccupancyPredictionDto>.NotFound("No prediction model is available for this zone.");
+            return OperationResult<OccupancyPredictionDto>.NotFound(PredictionRules.NoModelMessage);
 
         var peak = rates.Max();
         return OperationResult<OccupancyPredictionDto>.Ok(

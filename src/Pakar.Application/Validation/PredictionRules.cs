@@ -3,6 +3,9 @@ namespace Pakar.Application.Validation;
 /// <summary>Model inputs of the occupancy prediction. Must match dl/scripts/occupancy_data.py.</summary>
 public static class PredictionRules
 {
+    /// <summary>Answer for a zone the model was not trained on, for example one added later.</summary>
+    public const string NoModelMessage = "No prediction model is available for this zone.";
+
     public static readonly IReadOnlyList<string> DayTypes = ["weekday", "saturday", "sunday"];
 
     /// <summary>The day type as the model knows it, or null when the text is not one. Empty means weekday.</summary>

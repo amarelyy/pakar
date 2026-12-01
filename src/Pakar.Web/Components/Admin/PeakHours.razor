@@ -1,6 +1,7 @@
 @implements IDisposable
 @using System.Globalization
 @using Pakar.Application.DTOs
+@using Pakar.Application.Validation
 @inject AuthenticatedApiClient Api
 
 <section class="admin-panel admin-form-body peak-hours" aria-labelledby="peak-hours-title">
@@ -43,6 +44,14 @@
         <p class="notice danger" role="alert">@message</p>
     }
 
+    @if (!loading && ZonesWithoutModel.Any())
+    {
+        <p class="peak-note" role="status">
+            No prediction yet for @string.Join(", ", ZonesWithoutModel.Select(zone => ShortName(zone.Name))):
+            the model was not trained on it.
+        </p>
+    }
+
     @if (loading)
     {
         <p role="status">Loading busy hours…</p>
@@ -76,7 +85,7 @@
                             <span class="peak-tip" aria-hidden="true">
                                 <strong>@Hour(cell.Hour)–@Hour(cell.Hour + 1)</strong>
                                 <span>@KindText(cell)</span>
-                                <span>@Value(cell.Shown)</span>
+                                <span>@ShownValue(cell)</span>
                             </span>
                         </span>
                     </span>
@@ -97,13 +106,13 @@
             <dl class="peak-summary">
                 @if (chosen.Kind == HourKind.Now)
                 {
-                    <div><dt>Live now</dt><dd>@Value(chosen.Live)</dd></div>
+                    <div><dt>Live now</dt><dd>@Value(chosen.Live, SlotsWhere(HasLive))</dd></div>
                 }
                 @if (chosen.Kind != HourKind.Future)
                 {
-                    <div><dt>@(chosen.Kind == HourKind.Now ? "Recorded so far" : "Recorded")</dt><dd>@Value(chosen.Recorded)</dd></div>
+                    <div><dt>@(chosen.Kind == HourKind.Now ? "Recorded so far" : "Recorded")</dt><dd>@Value(chosen.Recorded, SlotsWhere(zone => RecordedOf(zone)[chosen.Hour] is not null))</dd></div>
                 }
-                <div><dt>Predicted</dt><dd>@Value(chosen.Predicted)</dd></div>
+                <div><dt>Predicted</dt><dd>@Value(chosen.Predicted, SlotsWhere(zone => PredictedOf(zone)[chosen.Hour] is not null))</dd></div>
             </dl>
 
             @if (zoneId is null)
@@ -256,6 +265,9 @@
             var prediction = await Api.GetAsync<OccupancyPredictionDto>($"api/predictions/zones/{zone}?day={dayType}");
             if (prediction.Value is { } value)
                 predictions[(zone, dayType)] = value.HourlyRates.Select(rate => (double?)rate).ToArray();
+            else if (prediction.Error?.Message == PredictionRules.NoModelMessage)
+                // Not an error: the zone is simply left out of the predicted values.
+                predictions[(zone, dayType)] = new double?[HourlyOccupancy.Hours];
             else
                 failure ??= prediction.Error?.Message;
         }
@@ -303,13 +315,25 @@
         return (occupied, free, chosen.Sum(zone => zone.UnknownSpots), chosen.Sum(zone => zone.TotalCapacity), occupied + free);
     }
 
-    private string Value(double? rate) =>
-        Value(rate, zones.Where(zone => zoneId is null || zone.Id == zoneId).Sum(zone => zone.TotalCapacity));
+    private static bool HasLive(ZoneDto zone) => zone.OccupiedSpots + zone.AvailableSpots > 0;
+
+    // Slots of the chosen zones that actually contribute a value, so "x of y slots" never counts a zone without one.
+    private int SlotsWhere(Func<ZoneDto, bool> counts) =>
+        zones.Where(zone => (zoneId is null || zone.Id == zoneId) && counts(zone)).Sum(zone => zone.TotalCapacity);
+
+    private string ShownValue(HourCell cell) => Value(cell.Shown, SlotsWhere(zone =>
+        cell.IsEstimate ? PredictedOf(zone)[cell.Hour] is not null
+        : cell.Kind == HourKind.Now && cell.Live is not null ? HasLive(zone)
+        : RecordedOf(zone)[cell.Hour] is not null));
+
+    private IEnumerable<ZoneDto> ZonesWithoutModel => zones.Where(zone =>
+        (zoneId is null || zone.Id == zoneId) && predictions.TryGetValue((zone.Id, DayType(date)), out var rates)
+        && rates.All(rate => rate is null));
 
     private static string Value(double? rate, int slots) =>
         rate is { } share ? $"{Percent(share)} (about {Math.Round(share * slots)} of {slots} slots)" : "No data";
 
-    private string Describe(HourCell cell) => $"{Hour(cell.Hour)}, {KindText(cell)}, {Value(cell.Shown)}";
+    private string Describe(HourCell cell) => $"{Hour(cell.Hour)}, {KindText(cell)}, {ShownValue(cell)}";
 
     private static string KindText(HourCell cell) => cell switch
     {

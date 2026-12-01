@@ -1,6 +1,7 @@
 using Pakar.Api.Security;
 using Pakar.Application.Interfaces;
 using Pakar.Domain.Services;
+using Pakar.Shared.Dtos;
 
 namespace Pakar.Api.Endpoints;
 
@@ -23,8 +24,7 @@ public static class CameraVideoEndpoints
             if (string.IsNullOrWhiteSpace(file) || FacilityRules.ValidateVideoFile(file) is not null)
                 return Results.NotFound();
 
-            var root = Path.GetFullPath(config["Video:Root"] ?? "videos");
-            var path = Path.Combine(root, file);
+            var path = CameraVideoUpload.ResolvePath(config["Video:Root"] ?? "videos", config["Video:UploadRoot"], file);
             if (!File.Exists(path)) return Results.NotFound();
 
             var contentType = Path.GetExtension(path).ToLowerInvariant() switch

@@ -174,6 +174,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapAdminEndpoints();
 app.MapCameraVideoEndpoints();
+app.MapCameraVideoUploadEndpoints();
 app.MapRoiEndpoints();
 app.MapFeederEndpoints();
 app.MapZoneOverrideEndpoints();

@@ -15,9 +15,8 @@ Replace every `<...>`. Commands run on your computer (PowerShell, repository roo
   - `ASSETS_DIR=/opt/pakar/assets`, no `HTTP_PORT` or `HTTPS_PORT`
   - `IMAGE_PREFIX=ghcr.io/<owner in lower case>/pakar`, `IMAGE_TAG=<full 40-character commit hash>`
   - new `Jwt__Key` and `Ingest__ApiKey`, the production `DATABASE_URL`, an admin password of 12 characters or more
-- `artifacts/vm-assets/models/best.onnx` and the videos in `artifacts/vm-assets/videos/`. The video file names must
-  match the names set on the admin Cameras page. The API and worker read the same video directory. Admins can
-  open `/admin/video-monitor` to switch between the recordings.
+- `artifacts/vm-assets/models/best.onnx` and any bundled recordings in `artifacts/vm-assets/videos/`. Admins can
+  also upload recordings from **Cameras** and play them in **Video Monitor**.
 - Optional, for predicted busy hours on the analytics page: `occupancy-svr.onnx` and `occupancy-svr.json` in
   `artifacts/vm-assets/models/`. Train them with `python dl/scripts/train_occupancy_svr.py --api https://<address>`
   (packages in `dl/requirements-occupancy.txt`) and copy both files from `artifacts/occupancy/`. The model belongs to
@@ -46,9 +45,13 @@ $env:DATABASE_URL = $null; $env:DATABASE_URL_UNPOOLED = $null
 | Stored where | What |
 | --- | --- |
 | Folder `artifacts/vm-assets/videos/`, on the server `/opt/pakar/assets/videos/` | The video files, read by the worker and the API |
+| Docker volume `video_uploads` | Recordings uploaded from **Cameras** |
 | Database | Per camera: the video file name, one reference image and the slot shapes |
 
-Both are needed: copy the files, and set the database once per database, either on the admin pages (**Cameras**, then
+To upload a recording, open **Cameras**, add or edit a camera, choose an MP4 or WebM file (up to 200 MB) and save.
+Uploaded recordings are served through the admin API and persist across deployments on the same VM.
+
+For bundled recordings, copy the files and set up the cameras once per database, either on the admin pages (**Cameras**, then
 **Slot polygon editor**) or, for the four demo clips, with the import below. It is needed once for each database, not for
 each deployment.
 

@@ -56,11 +56,13 @@ services:
       Cors__Origins__5: ${SITE_URL:?}
       Cors__Origins__6: ${SITE_URL:?}
       Video__Root: /assets/videos
+      Video__UploadRoot: /video-uploads/recordings
       # Predictions stay off while this file (and the .json next to it) is missing.
       Prediction__ModelPath: /assets/models/occupancy-svr.onnx
     volumes:
       - ${ASSETS_DIR:?}/videos:/assets/videos:ro
       - ${ASSETS_DIR:?}/models:/assets/models:ro
+      - video_uploads:/video-uploads
     healthcheck:
       # The .NET images have no curl; bash sends the request. This also checks the database.
       test: &ready ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3; head -1 <&3 | grep -q ' 200'"]
@@ -80,12 +82,14 @@ services:
       Worker__ApiBaseUrl: http://api:8080/
       Worker__ApiKey: ${Ingest__ApiKey:?}
       Worker__VideoRoot: /assets/videos
+      Worker__VideoUploadRoot: /video-uploads/recordings
       Worker__SampleFps: ${WORKER_SAMPLE_FPS:-0.5}
       Model__Path: /assets/models/best.onnx
       # One inference thread matches the CPU limit below; more threads only compete for it.
       Model__Threads: ${MODEL_THREADS:-1}
     volumes:
       - ${ASSETS_DIR:?}:/assets:ro
+      - video_uploads:/video-uploads:ro
     depends_on:
       api: { condition: service_healthy }
     healthcheck:
@@ -100,3 +104,4 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+  video_uploads:

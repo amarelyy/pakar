@@ -1,3 +1,5 @@
+using Pakar.Shared.Dtos;
+
 namespace Pakar.AiInference.Video;
 
 public sealed class WorkerOptions
@@ -6,6 +8,7 @@ public sealed class WorkerOptions
     public string ApiBaseUrl { get; set; } = "";
     public string ApiKey { get; set; } = "";
     public string VideoRoot { get; set; } = "videos";
+    public string? VideoUploadRoot { get; set; }
     public double SampleFps { get; set; } = 2;
     public double ConfigPollSeconds { get; set; } = 10;
     public double HeartbeatSeconds { get; set; } = 15;
@@ -25,6 +28,6 @@ public sealed class WorkerOptions
         if (string.IsNullOrWhiteSpace(file) || file.IndexOfAny(['/', '\\', ':']) >= 0 || file.Contains("..") ||
             !new[] { ".mp4", ".avi", ".mov", ".mkv", ".webm" }.Contains(Path.GetExtension(file).ToLowerInvariant()))
             throw new ArgumentException("Video must be a supported file name within VideoRoot.");
-        return Path.Combine(Path.GetFullPath(VideoRoot), file);
+        return CameraVideoUpload.ResolvePath(VideoRoot, VideoUploadRoot, file);
     }
 }

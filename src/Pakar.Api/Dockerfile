@@ -14,6 +14,7 @@ RUN dotnet publish src/Pakar.Api -c Release -o /out
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
 WORKDIR /app
 COPY --from=build /out ./
+RUN install -d -o "$APP_UID" /video-uploads/recordings
 # Container Apps and the Bicep in infra/ expect port 8080. Secrets and the database URL come from environment variables
 # (Jwt__Key, Ingest__ApiKey, DATABASE_URL, ...); see README.md. Schema changes are applied by the migration bundle, not at startup.
 ENV ASPNETCORE_HTTP_PORTS=8080 \

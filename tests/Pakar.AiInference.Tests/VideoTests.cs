@@ -13,6 +13,19 @@ public class VideoTests
     [InlineData("rtsp://camera")]
     [InlineData("clip.txt")]
     public void RejectsPathsAndUnsupportedFiles(string file) => Assert.Throws<ArgumentException>(() => new WorkerOptions().ResolveVideo(file));
+    [Fact]
+    public void ResolvesUploadedAndBundledRecordingsInTheirConfiguredFolders()
+    {
+        var options = new WorkerOptions { VideoRoot = "bundled", VideoUploadRoot = "recordings" };
+        var uploaded = CameraVideoUpload.CreateFileName("Parking recording.MP4");
+
+        Assert.Equal(Path.GetFullPath(Path.Combine("recordings", uploaded)), options.ResolveVideo(uploaded));
+        Assert.Equal(Path.GetFullPath(Path.Combine("bundled", "existing.mp4")), options.ResolveVideo("existing.mp4"));
+
+        options.VideoUploadRoot = null;
+        Assert.Equal(Path.GetFullPath(Path.Combine("bundled", "uploads", uploaded)), options.ResolveVideo(uploaded));
+    }
+
     [Fact] public void MissingVideoIsExplicit() => Assert.Throws<FileNotFoundException>(() => new OpenCvVideoReader("missing-video.mp4", 2));
     [Fact] public void InvalidTimingRejected() => Assert.Throws<ArgumentException>(() => new WorkerOptions { ApiBaseUrl = "http://localhost", ApiKey = new('x', 32), SampleFps = double.NaN }.Validate());
     [Fact]

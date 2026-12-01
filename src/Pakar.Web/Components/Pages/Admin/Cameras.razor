@@ -1,4 +1,5 @@
 @page "/admin/cameras"
+@using Pakar.Shared.Dtos
 @using Pakar.Web.Components.Admin
 @inject AuthenticatedApiClient Api
 @inject UserSession Session
@@ -61,14 +62,26 @@
                     }
                 </div>
                 <div class="admin-form-wide">
-                    <label for="camera-video" class="admin-label">Video file <span>(optional)</span></label>
-                    <input id="camera-video" class="form-control admin-input" @bind="form.VideoFile"
-                           maxlength="255" placeholder="lot-a.mp4" aria-describedby="camera-video-hint" />
-                    <div id="camera-video-hint" class="form-text">Enter the name of a file in the worker’s video folder.</div>
+                    <label for="camera-video-upload" class="admin-label">Upload video <span>(optional)</span></label>
+                    <InputFile @key="videoInputKey" @ref="videoInput" id="camera-video-upload" class="form-control admin-input"
+                               accept="@CameraVideoUpload.AcceptedExtensions" OnChange="SelectVideo"
+                               aria-describedby="camera-video-upload-hint" />
+                    <div id="camera-video-upload-hint" class="form-text">MP4 or WebM, up to @CameraVideoUpload.MaxMegabytes MB. The file uploads when you save the camera.</div>
+                    @if (selectedVideo is not null)
+                    {
+                        <button type="button" class="btn btn-ui btn-sm mt-2" @onclick="ClearVideoSelection">Clear selected file</button>
+                    }
                     @foreach (var message in FieldMessages("videoFile"))
                     {
                         <div class="admin-field-error" role="alert">@message</div>
                     }
+                </div>
+                <div class="admin-form-wide">
+                    <label for="camera-video" class="admin-label">Existing video file <span>(optional)</span></label>
+                    <input id="camera-video" class="form-control admin-input" @bind="form.VideoFile"
+                           maxlength="255" placeholder="lot-a.mp4" aria-describedby="camera-video-hint"
+                           disabled="@(selectedVideo is not null)" />
+                    <div id="camera-video-hint" class="form-text">Enter the file name to use a recording already on the server.</div>
                 </div>
             </fieldset>
         </div>
@@ -83,7 +96,7 @@
                     <button type="button" class="btn btn-ui" disabled="@saving" @onclick="CancelEdit">Cancel</button>
                 }
                 <button type="submit" class="btn btn-ui btn-ui-primary" disabled="@(saving || zones.Count == 0)">
-                    @(saving ? "Saving..." : editingId is null ? "Add camera" : "Save changes")
+                    @(saving ? (selectedVideo is null ? "Saving..." : "Uploading and saving...") : editingId is null ? "Add camera" : "Save changes")
                 </button>
             </div>
         </div>
@@ -152,7 +165,7 @@
                                     @if (confirmDeleteId == row.Id)
                                     {
                                         <span class="admin-confirmation">Remove this camera?</span>
-                                        <button type="button" class="btn btn-ui btn-ui-danger btn-sm" @onclick="() => DeleteAsync(row)">Yes, remove</button>
+                                        <button type="button" class="btn btn-ui btn-ui-danger btn-sm" disabled="@saving" @onclick="() => DeleteAsync(row)">Yes, remove</button>
                                         <button type="button" class="btn btn-ui btn-sm" @onclick="() => confirmDeleteId = null">Cancel</button>
                                     }
                                     else
@@ -189,6 +202,9 @@
     private ApiError? error;
     private ElementReference cameraNameInput;
     private bool focusEditor;
+    private InputFile? videoInput;
+    private IBrowserFile? selectedVideo;
+    private int videoInputKey;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -239,19 +255,47 @@
             return;
         }
 
+        if (selectedVideo is { } file &&
+            (!CameraVideoUpload.SupportsExtension(Path.GetExtension(file.Name)) || file.Size is <= 0 or > CameraVideoUpload.MaxBytes))
+        {
+            error = new ApiError("Please fix the problems below.",
+                new Dictionary<string, string[]> { ["videoFile"] = [$"Choose a non-empty MP4 or WebM video up to {CameraVideoUpload.MaxMegabytes} MB."] });
+            return;
+        }
+
         saving = true;
         var wasEdit = editingId is not null;
-        var body = new
+        var name = form.Name.Trim();
+        var path = editingId is { } id ? $"api/cameras/{id}" : "api/cameras";
+        var method = wasEdit ? HttpMethod.Put : HttpMethod.Post;
+        ApiResult result;
+        try
         {
-            name = form.Name.Trim(),
-            zoneId = form.ZoneId,
-            videoFile = string.IsNullOrWhiteSpace(form.VideoFile) ? null : form.VideoFile.Trim()
-        };
-
-        var result = editingId is { } id
-            ? await Api.SendAsync(HttpMethod.Put, $"api/cameras/{id}", body)
-            : await Api.SendAsync(HttpMethod.Post, "api/cameras", body);
-        saving = false;
+            if (selectedVideo is { } video)
+            {
+                if (videoInput?.Element is not { } input)
+                {
+                    error = new ApiError("Choose the video file again and retry.", new Dictionary<string, string[]>());
+                    return;
+                }
+                path += $"/recording?name={Uri.EscapeDataString(name)}&zoneId={form.ZoneId}&fileName={Uri.EscapeDataString(video.Name)}";
+                result = await Api.SendVideoAsync(method, path, input);
+            }
+            else
+            {
+                var body = new
+                {
+                    name,
+                    zoneId = form.ZoneId,
+                    videoFile = string.IsNullOrWhiteSpace(form.VideoFile) ? null : form.VideoFile.Trim()
+                };
+                result = await Api.SendAsync(method, path, body);
+            }
+        }
+        finally
+        {
+            saving = false;
+        }
 
         if (!result.Ok)
         {
@@ -292,6 +336,7 @@
         error = null;
         info = null;
         form = new CameraForm { Name = row.Name, ZoneId = row.ZoneId, VideoFile = row.VideoFile };
+        ClearVideoSelection();
         focusEditor = true;
     }
 
@@ -306,6 +351,20 @@
     {
         editingId = null;
         form = new CameraForm();
+        ClearVideoSelection();
+    }
+
+    private void SelectVideo(InputFileChangeEventArgs args)
+    {
+        selectedVideo = args.FileCount == 1 ? args.File : null;
+        error = null;
+    }
+
+    private void ClearVideoSelection()
+    {
+        selectedVideo = null;
+        videoInputKey++;
+        error = null;
     }
 
     private IEnumerable<string> FieldMessages(string field) =>
